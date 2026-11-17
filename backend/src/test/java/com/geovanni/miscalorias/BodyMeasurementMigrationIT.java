@@ -19,7 +19,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * V1..V8 against a real MySQL 8.4. A test-only migration seeded before V8 supplies
+ * V1..V9 against a real MySQL 8.4. A test-only migration seeded before V8 supplies
  * legacy check-ins, so the backfills are verified with actual rows rather than mocks.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -41,11 +41,11 @@ class BodyMeasurementMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesAllEightMigrations() {
+    void appliesAllNineMigrations() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "4", "5", "6", "7", "8");
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9");
     }
 
     @Test

@@ -16,7 +16,7 @@ public interface FoodItemRepository extends JpaRepository<FoodItem, Long> {
      */
     @Query("""
             select f from FoodItem f
-            where f.userId is null or f.userId = :userId
+            where (f.userId is null or f.userId = :userId) and f.deletedAt is null
             order by f.name asc, f.stateTag asc
             """)
     List<FoodItem> findVisibleTo(@Param("userId") Long userId);

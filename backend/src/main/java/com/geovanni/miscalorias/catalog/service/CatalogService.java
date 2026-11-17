@@ -1,21 +1,14 @@
 package com.geovanni.miscalorias.catalog.service;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.geovanni.miscalorias.catalog.domain.FoodItem;
+import com.geovanni.miscalorias.catalog.domain.NutritionalBasis;
 import com.geovanni.miscalorias.catalog.domain.QuickPlate;
-import com.geovanni.miscalorias.catalog.repository.FoodItemRepository;
 import com.geovanni.miscalorias.catalog.repository.QuickPlateRepository;
 import com.geovanni.miscalorias.catalog.web.dto.CreateFoodItemRequest;
 import com.geovanni.miscalorias.catalog.web.dto.CreateQuickPlateRequest;
@@ -26,42 +19,27 @@ import com.geovanni.miscalorias.shared.web.ResourceNotFoundException;
 @Service
 public class CatalogService {
 
-    private static final Logger log = LoggerFactory.getLogger(CatalogService.class);
-    private static final TypeReference<List<Integer>> GRAMS_TYPE = new TypeReference<>() {
-    };
-
-    private final FoodItemRepository foodRepository;
     private final QuickPlateRepository plateRepository;
-    private final ObjectMapper objectMapper;
+    private final FoodItemService foodItemService;
 
-    public CatalogService(FoodItemRepository foodRepository, QuickPlateRepository plateRepository,
-            ObjectMapper objectMapper) {
-        this.foodRepository = foodRepository;
+    public CatalogService(QuickPlateRepository plateRepository, FoodItemService foodItemService) {
         this.plateRepository = plateRepository;
-        this.objectMapper = objectMapper;
+        this.foodItemService = foodItemService;
     }
 
     @Transactional(readOnly = true)
     public List<FoodItemResponse> searchFoods(Long userId, String query) {
-        String needle = StringUtils.hasText(query) ? query.trim().toLowerCase(Locale.ROOT) : null;
-        return foodRepository.findVisibleTo(userId).stream()
-                .filter(item -> matches(item, needle))
-                .map(this::toResponse)
-                .toList();
+        return foodItemService.listVisible(userId, query);
     }
 
+    /** Legacy entry point: callers that omit the basis keep the PER_100_G default. */
     @Transactional
     public FoodItemResponse createFood(Long userId, CreateFoodItemRequest request) {
-        FoodItem saved = foodRepository.saveAndFlush(new FoodItem(
-                userId,
-                request.name().trim(),
-                request.stateTag().label(),
-                request.kcalPer100g(),
-                request.proteinPer100g(),
-                request.carbsPer100g(),
-                request.fatPer100g(),
-                writeQuickGrams(request.quickGrams())));
-        return toResponse(saved);
+        NutritionalBasis basis = request.basis() == null ? NutritionalBasis.PER_100_G : request.basis();
+        return foodItemService.createCustomFood(userId, new CreateFoodItemRequest(
+                request.name(), request.stateTag(), request.kcalPer100g(), request.proteinPer100g(),
+                request.carbsPer100g(), request.fatPer100g(), request.quickGrams(),
+                basis, request.brand(), request.units()));
     }
 
     @Transactional(readOnly = true)
@@ -87,13 +65,7 @@ public class CatalogService {
     /** Loads a food the caller is allowed to log (global or their own). */
     @Transactional(readOnly = true)
     public FoodItem requireVisibleFood(Long foodItemId, Long userId) {
-        FoodItem item = foodRepository.findById(foodItemId)
-                .orElseThrow(() -> new ResourceNotFoundException("No encontramos ese alimento".formatted(foodItemId)));
-        if (!item.isVisibleTo(userId)) {
-            // Same response as "not found": never reveal other users' items.
-            throw new ResourceNotFoundException("No encontramos ese alimento".formatted(foodItemId));
-        }
-        return item;
+        return foodItemService.requireVisibleFood(foodItemId, userId);
     }
 
     /** Loads a quick plate the caller is allowed to use. */
@@ -107,28 +79,6 @@ public class CatalogService {
         return plate;
     }
 
-    private boolean matches(FoodItem item, String needle) {
-        if (needle == null) {
-            return true;
-        }
-        return item.getName().toLowerCase(Locale.ROOT).contains(needle)
-                || item.getStateTag().toLowerCase(Locale.ROOT).contains(needle);
-    }
-
-    private FoodItemResponse toResponse(FoodItem item) {
-        return new FoodItemResponse(
-                item.getId(),
-                item.getUserId(),
-                item.getName(),
-                item.getStateTag(),
-                item.getKcalPer100g(),
-                item.getProteinPer100g(),
-                item.getCarbsPer100g(),
-                item.getFatPer100g(),
-                readQuickGrams(item.getQuickGramsJson()),
-                item.getCreatedAt());
-    }
-
     private QuickPlateResponse toResponse(QuickPlate plate) {
         return new QuickPlateResponse(
                 plate.getId(),
@@ -140,33 +90,5 @@ public class CatalogService {
                 plate.getCarbs(),
                 plate.getFat(),
                 plate.getCreatedAt());
-    }
-
-    private List<Integer> readQuickGrams(String json) {
-        if (!StringUtils.hasText(json)) {
-            return List.of();
-        }
-        try {
-            List<Integer> parsed = objectMapper.readValue(json, GRAMS_TYPE);
-            return parsed.stream()
-                    .filter(value -> value != null && value > 0)
-                    .sorted(Comparator.naturalOrder())
-                    .toList();
-        } catch (Exception ex) {
-            log.warn("Ignoring unreadable quick_grams_json value: {}", json);
-            return List.of();
-        }
-    }
-
-    private String writeQuickGrams(List<Integer> grams) {
-        if (grams == null || grams.isEmpty()) {
-            return null;
-        }
-        try {
-            return objectMapper.writeValueAsString(grams);
-        } catch (Exception ex) {
-            log.warn("Could not serialize quick grams, storing null", ex);
-            return null;
-        }
     }
 }

@@ -5,10 +5,13 @@ import java.time.Instant;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
@@ -47,15 +50,45 @@ public class FoodItem {
     @Column(name = "quick_grams_json", length = 100)
     private String quickGramsJson;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scope", nullable = false, length = 20)
+    private FoodScope scope = FoodScope.SYSTEM;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "basis", nullable = false, length = 20)
+    private NutritionalBasis basis = NutritionalBasis.PER_100_G;
+
+    @Column(name = "brand", length = 120)
+    private String brand;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
 
     protected FoodItem() {
     }
 
+    /**
+     * Legacy constructor. Legacy foods start as PER_100_G; their ambiguous quick
+     * amounts are left untouched (RN-010/RN-014).
+     */
     public FoodItem(Long userId, String name, String stateTag, BigDecimal kcalPer100g,
             BigDecimal proteinPer100g, BigDecimal carbsPer100g, BigDecimal fatPer100g,
             String quickGramsJson) {
+        this(userId, name, stateTag, kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g,
+                quickGramsJson, userId == null ? FoodScope.SYSTEM : FoodScope.CUSTOM,
+                NutritionalBasis.PER_100_G, null, null);
+    }
+
+    public FoodItem(Long userId, String name, String stateTag, BigDecimal kcalPer100g,
+            BigDecimal proteinPer100g, BigDecimal carbsPer100g, BigDecimal fatPer100g,
+            String quickGramsJson, FoodScope scope, NutritionalBasis basis, String brand,
+            Instant deletedAt) {
         this.userId = userId;
         this.name = name;
         this.stateTag = stateTag;
@@ -64,15 +97,27 @@ public class FoodItem {
         this.carbsPer100g = carbsPer100g;
         this.fatPer100g = fatPer100g;
         this.quickGramsJson = quickGramsJson;
+        this.scope = scope;
+        this.basis = basis;
+        this.brand = brand;
+        this.deletedAt = deletedAt;
     }
 
     @PrePersist
     void onCreate() {
         this.createdAt = Instant.now();
+        if (this.updatedAt == null) {
+            this.updatedAt = this.createdAt;
+        }
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        this.updatedAt = Instant.now();
     }
 
     public boolean isVisibleTo(Long otherUserId) {
-        return userId == null || userId.equals(otherUserId);
+        return deletedAt == null && (userId == null || userId.equals(otherUserId));
     }
 
     public Long getId() {
@@ -113,5 +158,72 @@ public class FoodItem {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public FoodScope getScope() {
+        return scope;
+    }
+
+    public NutritionalBasis getBasis() {
+        return basis;
+    }
+
+    public String getBrand() {
+        return brand;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    // Only CUSTOM-editable fields expose setters. Identity, ownership, scope and
+    // creation time are immutable once the row exists.
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setStateTag(String stateTag) {
+        this.stateTag = stateTag;
+    }
+
+    public void setKcalPer100g(BigDecimal kcalPer100g) {
+        this.kcalPer100g = kcalPer100g;
+    }
+
+    public void setProteinPer100g(BigDecimal proteinPer100g) {
+        this.proteinPer100g = proteinPer100g;
+    }
+
+    public void setCarbsPer100g(BigDecimal carbsPer100g) {
+        this.carbsPer100g = carbsPer100g;
+    }
+
+    public void setFatPer100g(BigDecimal fatPer100g) {
+        this.fatPer100g = fatPer100g;
+    }
+
+    public void setBasis(NutritionalBasis basis) {
+        this.basis = basis;
+    }
+
+    public void setBrand(String brand) {
+        this.brand = brand;
+    }
+
+    public void setQuickGramsJson(String quickGramsJson) {
+        this.quickGramsJson = quickGramsJson;
+    }
+
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
+    }
+
+    public void setUpdatedAt(Instant updatedAt) {
+        this.updatedAt = updatedAt;
     }
 }

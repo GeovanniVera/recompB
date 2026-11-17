@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.geovanni.miscalorias.catalog.domain.FoodScope;
+import com.geovanni.miscalorias.catalog.domain.NutritionalBasis;
 
 /**
  * {@code userId == null} identifies a shared 3B item, so nulls are serialized
@@ -21,5 +23,9 @@ public record FoodItemResponse(
         BigDecimal carbsPer100g,
         BigDecimal fatPer100g,
         List<Integer> quickGrams,
-        Instant createdAt) {
+        Instant createdAt,
+        FoodScope scope,
+        NutritionalBasis basis,
+        String brand,
+        List<FoodUnitResponse> units) {
 }

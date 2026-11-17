@@ -5,7 +5,9 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.geovanni.miscalorias.catalog.domain.NutritionalBasis;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -48,7 +50,29 @@ public record CreateFoodItemRequest(
         BigDecimal fatPer100g,
 
         @Size(max = 10, message = "Solo puedes precargar hasta 10 porciones")
-        List<@NotNull @Min(1) @Max(5000) Integer> quickGrams) {
+        List<@NotNull @Min(1) @Max(5000) Integer> quickGrams,
+
+        NutritionalBasis basis,
+
+        @Size(max = 120, message = "La marca no puede pasar de 120 caracteres")
+        String brand,
+
+        @Size(max = 20, message = "Solo puedes definir hasta 20 unidades")
+        List<@Valid CreateFoodUnitRequest> units) {
+
+    public CreateFoodItemRequest {
+        if (units != null && units.size() > 20) {
+            throw new IllegalArgumentException("Solo puedes definir hasta 20 unidades");
+        }
+    }
+
+    /** Legacy convenience constructor for callers that do not send units. */
+    public CreateFoodItemRequest(String name, StateTag stateTag, BigDecimal kcalPer100g,
+            BigDecimal proteinPer100g, BigDecimal carbsPer100g, BigDecimal fatPer100g,
+            List<Integer> quickGrams) {
+        this(name, stateTag, kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g,
+                quickGrams, null, null, null);
+    }
 
     /**
      * The only state tags the 3B catalog understands. Serialized with its Spanish

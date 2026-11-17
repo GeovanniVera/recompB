@@ -16,7 +16,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Runs V1..V8 against a real MySQL 8.4 and asks Hibernate to validate every
+ * Runs V1..V9 against a real MySQL 8.4 and asks Hibernate to validate every
  * entity against the resulting schema. Skipped when Docker is not available so
  * a plain {@code mvn verify} on a laptop without Docker still succeeds.
  */
@@ -38,10 +38,10 @@ class FlywayMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesEveryMigrationIncludingV8() {
+    void appliesEveryMigrationIncludingV9() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("8");
-        assertThat(flyway.info().applied()).hasSize(8);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().applied()).hasSize(9);
     }
 
     @Test
