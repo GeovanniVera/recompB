@@ -21,10 +21,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.geovanni.miscalorias.analytics.domain.BiweeklyCheckIn;
+import com.geovanni.miscalorias.analytics.domain.MeasurementSource;
 import com.geovanni.miscalorias.analytics.repository.BiweeklyCheckInRepository;
 import com.geovanni.miscalorias.analytics.web.dto.CheckInResult;
 import com.geovanni.miscalorias.analytics.web.dto.CreateCheckInRequest;
 import com.geovanni.miscalorias.analytics.web.dto.FourteenDayResponse;
+import com.geovanni.miscalorias.analytics.web.dto.RecordBodyMeasurementRequest;
 import com.geovanni.miscalorias.analytics.web.dto.WeekComparisonResponse;
 import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.daily.domain.DailyLog;
@@ -56,13 +58,15 @@ class AnalyticsServiceTest {
     private BiweeklyCheckInRepository checkInRepository;
     @Mock
     private ProfileService profileService;
+    @Mock
+    private BodyMeasurementService bodyMeasurementService;
 
     private AnalyticsService service;
 
     @BeforeEach
     void setUp() {
         service = new AnalyticsService(logRepository, entryRepository, checkInRepository,
-                profileService, new AppTimeProperties("America/Mexico_City"));
+                profileService, bodyMeasurementService, new AppTimeProperties("America/Mexico_City"));
     }
 
     // ---------- helpers ----------
@@ -267,7 +271,9 @@ class AnalyticsServiceTest {
         assertThat(result.adjustmentSuggested()).isTrue();
         assertThat(result.suggestedDeficitPct()).isEqualByComparingTo("0.14");
         assertThat(result.message()).contains("14%");
-        verify(profileService).updateCurrentWeight(USER_ID, new BigDecimal("70.00"));
+        verify(bodyMeasurementService).recordMeasurement(USER_ID, new RecordBodyMeasurementRequest(
+                END, new BigDecimal("70.00"), new BigDecimal("80.00"), null, null,
+                "same weight, same waist", MeasurementSource.MANUAL));
     }
 
     @Test

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.geovanni.miscalorias.analytics.domain.BiweeklyCheckIn;
+import com.geovanni.miscalorias.analytics.domain.MeasurementSource;
 import com.geovanni.miscalorias.analytics.repository.BiweeklyCheckInRepository;
 import com.geovanni.miscalorias.analytics.web.dto.CheckInResponse;
 import com.geovanni.miscalorias.analytics.web.dto.CheckInResult;
@@ -25,6 +26,7 @@ import com.geovanni.miscalorias.analytics.web.dto.PeriodStats;
 import com.geovanni.miscalorias.analytics.web.dto.WeekBlock;
 import com.geovanni.miscalorias.analytics.web.dto.WeekComparisonResponse;
 import com.geovanni.miscalorias.analytics.web.dto.WeekDeltas;
+import com.geovanni.miscalorias.analytics.web.dto.RecordBodyMeasurementRequest;
 import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.daily.domain.DailyLog;
 import com.geovanni.miscalorias.daily.domain.MealEntry;
@@ -47,15 +49,17 @@ public class AnalyticsService {
     private final MealEntryRepository entryRepository;
     private final BiweeklyCheckInRepository checkInRepository;
     private final ProfileService profileService;
+    private final BodyMeasurementService bodyMeasurementService;
     private final AppTimeProperties timeProperties;
 
     public AnalyticsService(DailyLogRepository logRepository, MealEntryRepository entryRepository,
             BiweeklyCheckInRepository checkInRepository, ProfileService profileService,
-            AppTimeProperties timeProperties) {
+            BodyMeasurementService bodyMeasurementService, AppTimeProperties timeProperties) {
         this.logRepository = logRepository;
         this.entryRepository = entryRepository;
         this.checkInRepository = checkInRepository;
         this.profileService = profileService;
+        this.bodyMeasurementService = bodyMeasurementService;
         this.timeProperties = timeProperties;
     }
 
@@ -129,7 +133,9 @@ public class AnalyticsService {
                 window.avgCleanEatingPct(),
                 request.note()));
 
-        profileService.updateCurrentWeight(userId, request.weightKg());
+        bodyMeasurementService.recordMeasurement(userId, new RecordBodyMeasurementRequest(
+                date, request.weightKg(), request.waistCm(), null, null, request.note(),
+                MeasurementSource.MANUAL));
 
         boolean suggested = shouldRaiseDeficit(previous, request, window.greenDaysPct());
         String message = suggested

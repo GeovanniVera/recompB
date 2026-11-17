@@ -2,11 +2,15 @@ package com.geovanni.miscalorias.profile.service;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.geovanni.miscalorias.analytics.service.BodyMeasurementService;
+import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.profile.domain.Sex;
 import com.geovanni.miscalorias.profile.domain.UserProfile;
 import com.geovanni.miscalorias.profile.repository.UserProfileRepository;
@@ -42,9 +46,25 @@ public class ProfileService {
     private static final double GYM_WATER_BONUS_ML = 500.0;
 
     private final UserProfileRepository profileRepository;
+    private final AppTimeProperties timeProperties;
+    private final BodyMeasurementService bodyMeasurementService;
 
+    /** Keeps the original single-argument constructor usable from unit tests. */
     public ProfileService(UserProfileRepository profileRepository) {
+        this(profileRepository, new AppTimeProperties(null), null);
+    }
+
+    /** Keeps the two-argument constructor usable from unit tests. */
+    public ProfileService(UserProfileRepository profileRepository, AppTimeProperties timeProperties) {
+        this(profileRepository, timeProperties, null);
+    }
+
+    @Autowired
+    public ProfileService(UserProfileRepository profileRepository, AppTimeProperties timeProperties,
+            BodyMeasurementService bodyMeasurementService) {
         this.profileRepository = profileRepository;
+        this.timeProperties = timeProperties;
+        this.bodyMeasurementService = bodyMeasurementService;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +76,17 @@ public class ProfileService {
     /** Current derived goals for a user, used by other slices (e.g. the daily log). */
     @Transactional(readOnly = true)
     public TargetResponse getTargets(Long userId) {
-        return computeTargets(requireProfile(userId));
+        UserProfile profile = requireProfile(userId);
+        return computeTargets(profile, currentWeightKg(userId));
+    }
+
+    /**
+     * Latest measured weight for compatibility callers. Returns {@code null} when
+     * the measurement slice is unavailable (legacy unit tests) or has no rows.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal currentWeightKg(Long userId) {
+        return bodyMeasurementService != null ? bodyMeasurementService.currentWeightKg(userId) : null;
     }
 
     /** Keeps the profile weight in sync with a new check-in. */
@@ -92,6 +122,9 @@ public class ProfileService {
         if (request.deficitPct() != null) {
             profile.setDeficitPct(request.deficitPct());
         }
+        if (request.birthDate() != null) {
+            profile.setBirthDate(request.birthDate(), LocalDate.now(timeProperties.zoneId()));
+        }
 
         // Flush inside the transaction so @PreUpdate stamps updatedAt before it is mapped
         // into the response; otherwise the client receives the previous timestamp.
@@ -104,9 +137,18 @@ public class ProfileService {
      * profile fields, so it is cheap and safe to call on every read.
      */
     public TargetResponse computeTargets(UserProfile profile) {
-        double weightKg = profile.getCurrentWeightKg().doubleValue();
+        return computeTargets(profile, profile.getCurrentWeightKg());
+    }
+
+    /**
+     * Computes goals with an explicit weight, so a measurement update is reflected
+     * without mutating the managed profile inside a read-only transaction.
+     */
+    public TargetResponse computeTargets(UserProfile profile, BigDecimal weightOverride) {
+        BigDecimal effectiveWeight = weightOverride != null ? weightOverride : profile.getCurrentWeightKg();
+        double weightKg = effectiveWeight.doubleValue();
         double heightCm = profile.getHeightCm().doubleValue();
-        double ageYears = profile.getAge();
+        double ageYears = profile.calculateAge(LocalDate.now(timeProperties.zoneId()));
         boolean male = profile.getSex() == Sex.MALE;
 
         double tmbRaw = (10.0 * weightKg) + (6.25 * heightCm) - (5.0 * ageYears) + (male ? 5.0 : -161.0);
