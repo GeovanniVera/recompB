@@ -39,6 +39,46 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:8080,http://127.0.0.1:8080,http://localhost:4200,http://127.0.0.1:4200}
   time:
     zone: ${APP_TIMEZONE:America/Mexico_City}
+  metabolic:
+    # Provisional factors until the plan versioning lands. Override per environment.
+    activity-factors:
+      SEDENTARY: 1.20
+      LIGHT: 1.375
+      MODERATE: 1.55
+      ACTIVE: 1.725
+      VERY_ACTIVE: 1.90
+      LEGACY: 1.48
+    legacy-activity-factor: 1.48
+    training-intensity-factors:
+      LOW: 0.005
+      MODERATE: 0.010
+      HIGH: 0.015
+      LEGACY: 0.000
+    training-type-factors:
+      STRENGTH: 1.00
+      CARDIO: 1.00
+      MIXED: 1.10
+      NONE: 0.00
+      LEGACY: 0.00
+    max-training-bonus: 0.20
+    energy-adjustment-pct:
+      RECOMPOSITION: -0.10
+      FAT_LOSS: -0.20
+      BULKING: 0.10
+      MAINTENANCE: 0.00
+    protein-g-per-kg:
+      RECOMPOSITION: 2.20
+      FAT_LOSS: 2.00
+      BULKING: 1.80
+      MAINTENANCE: 1.80
+    fat-g-per-kg:
+      RECOMPOSITION: 0.80
+      FAT_LOSS: 0.80
+      BULKING: 1.00
+      MAINTENANCE: 0.90
+    minimum-target-kcal:
+      MALE: 1500
+      FEMALE: 1200
   notifications:
     enabled: ${NOTIFICATIONS_ENABLED:true}
     tmb-check-cron: "0 30 20 * * *"

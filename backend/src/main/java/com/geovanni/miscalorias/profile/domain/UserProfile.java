@@ -2,6 +2,9 @@ package com.geovanni.miscalorias.profile.domain;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.Objects;
 
 import com.geovanni.miscalorias.auth.domain.AppUser;
 
@@ -23,6 +26,9 @@ import jakarta.persistence.Table;
 @Table(name = "user_profiles")
 public class UserProfile {
 
+    /** Minimum age accepted when a birth date is set. */
+    public static final int MINIMUM_AGE = 18;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -34,6 +40,10 @@ public class UserProfile {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private Sex sex;
+
+    /** Null for profiles created before V6; {@code age} remains the fallback. */
+    @Column(name = "birth_date")
+    private LocalDate birthDate;
 
     @Column(nullable = false)
     private int age;
@@ -105,6 +115,37 @@ public class UserProfile {
 
     public Sex getSex() {
         return sex;
+    }
+
+    public LocalDate getBirthDate() {
+        return birthDate;
+    }
+
+    /**
+     * Sets the birth date and validates the minimum age against {@code referenceDate}
+     * (the caller supplies the business "today"). A null value clears the field.
+     */
+    public void setBirthDate(LocalDate birthDate, LocalDate referenceDate) {
+        if (birthDate == null) {
+            this.birthDate = null;
+            return;
+        }
+        Objects.requireNonNull(referenceDate, "referenceDate");
+        if (birthDate.isAfter(referenceDate)) {
+            throw new IllegalArgumentException("La fecha de nacimiento no puede estar en el futuro");
+        }
+        if (Period.between(birthDate, referenceDate).getYears() < MINIMUM_AGE) {
+            throw new IllegalArgumentException("Debes tener al menos %d años".formatted(MINIMUM_AGE));
+        }
+        this.birthDate = birthDate;
+    }
+
+    /** Completed years at {@code referenceDate}, falling back to the legacy {@code age}. */
+    public int calculateAge(LocalDate referenceDate) {
+        if (birthDate != null) {
+            return Period.between(birthDate, referenceDate).getYears();
+        }
+        return age;
     }
 
     public void setSex(Sex sex) {

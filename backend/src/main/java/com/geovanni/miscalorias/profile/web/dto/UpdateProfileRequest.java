@@ -1,6 +1,7 @@
 package com.geovanni.miscalorias.profile.web.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -29,5 +30,8 @@ public record UpdateProfileRequest(
 
         @DecimalMin(value = "0.03", message = "El déficit debe ser al menos 3%")
         @DecimalMax(value = "0.40", message = "El déficit no puede pasar de 40%")
-        BigDecimal deficitPct) {
+        BigDecimal deficitPct,
+
+        /** Optional. When present, it replaces {@code age} as the source of the age used in the BMR. */
+        LocalDate birthDate) {
 }

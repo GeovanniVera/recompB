@@ -80,6 +80,15 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
+        // Domain guards (birth date, activity ranges) are client mistakes, not server errors.
+        String message = ex.getMessage() == null ? "La solicitud no es válida." : ex.getMessage();
+        ApiError body = new ApiError(Instant.now(), HttpStatus.BAD_REQUEST.value(), "invalid_request",
+                message, request.getRequestURI(), null);
+        return ResponseEntity.badRequest().body(body);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled error on {} {}", request.getMethod(), request.getRequestURI(), ex);

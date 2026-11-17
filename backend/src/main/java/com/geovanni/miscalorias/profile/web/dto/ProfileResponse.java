@@ -2,6 +2,7 @@ package com.geovanni.miscalorias.profile.web.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import com.geovanni.miscalorias.profile.domain.Sex;
 import com.geovanni.miscalorias.profile.domain.UserProfile;
@@ -19,7 +20,9 @@ public record ProfileResponse(
         BigDecimal proteinPerKg,
         BigDecimal fatPerKg,
         Instant updatedAt,
-        TargetResponse targets) {
+        TargetResponse targets,
+        LocalDate birthDate,
+        boolean requiresBirthDateUpdate) {
 
     public static ProfileResponse of(UserProfile profile, TargetResponse targets) {
         return new ProfileResponse(
@@ -35,6 +38,8 @@ public record ProfileResponse(
                 profile.getProteinPerKg(),
                 profile.getFatPerKg(),
                 profile.getUpdatedAt(),
-                targets);
+                targets,
+                profile.getBirthDate(),
+                profile.getBirthDate() == null);
     }
 }

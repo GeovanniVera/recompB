@@ -121,7 +121,7 @@ class ProfileServiceTest {
         when(profileRepository.saveAndFlush(any(UserProfile.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ProfileResponse response = profileService.updateProfile(USER_ID,
-                new UpdateProfileRequest(30, null, new BigDecimal("72.50"), null, null));
+                new UpdateProfileRequest(30, null, new BigDecimal("72.50"), null, null, null));
 
         assertThat(response.age()).isEqualTo(30);
         assertThat(response.currentWeightKg()).isEqualByComparingTo("72.50");
