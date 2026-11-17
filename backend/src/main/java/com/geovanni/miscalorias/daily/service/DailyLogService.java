@@ -4,9 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +15,7 @@ import org.springframework.util.StringUtils;
 import com.geovanni.miscalorias.catalog.domain.FoodItem;
 import com.geovanni.miscalorias.catalog.domain.QuickPlate;
 import com.geovanni.miscalorias.catalog.service.CatalogService;
+import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.daily.domain.DailyLog;
 import com.geovanni.miscalorias.daily.domain.MealEntry;
 import com.geovanni.miscalorias.daily.repository.DailyLogRepository;
@@ -26,13 +27,18 @@ import com.geovanni.miscalorias.daily.web.dto.OffPlanEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.QuickPlateEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.ScaleEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.UpdateDailyLogRequest;
-import com.geovanni.miscalorias.profile.service.ProfileService;
+import com.geovanni.miscalorias.nutritionplan.domain.NutritionPlan;
+import com.geovanni.miscalorias.nutritionplan.repository.NutritionPlanRepository;
+import com.geovanni.miscalorias.nutritionplan.service.PlanTargetMapper;
 import com.geovanni.miscalorias.profile.web.dto.TargetResponse;
 import com.geovanni.miscalorias.shared.web.ResourceNotFoundException;
 
 /**
  * Daily food log. Every public method returns the full {@link DailySummaryResponse}
  * so the client always renders one consistent snapshot.
+ *
+ * <p>Goals come exclusively from the plan linked to the day. Reading a day never
+ * recomputes them from the live profile and never inserts rows.
  */
 @Service
 public class DailyLogService {
@@ -44,19 +50,39 @@ public class DailyLogService {
     private final DailyLogRepository logRepository;
     private final MealEntryRepository entryRepository;
     private final CatalogService catalogService;
-    private final ProfileService profileService;
+    private final NutritionPlanRepository planRepository;
+    private final AppTimeProperties timeProperties;
 
     public DailyLogService(DailyLogRepository logRepository, MealEntryRepository entryRepository,
-            CatalogService catalogService, ProfileService profileService) {
+            CatalogService catalogService, NutritionPlanRepository planRepository,
+            AppTimeProperties timeProperties) {
         this.logRepository = logRepository;
         this.entryRepository = entryRepository;
         this.catalogService = catalogService;
-        this.profileService = profileService;
+        this.planRepository = planRepository;
+        this.timeProperties = timeProperties;
     }
 
-    @Transactional
+    /**
+     * Read-only view of a day. A persisted day uses its own plan; a missing day is
+     * projected from the current ACTIVE plan when it is today or in the future,
+     * and reported without goals when it is in the past. Never writes.
+     */
+    @Transactional(readOnly = true)
     public DailySummaryResponse getDay(Long userId, LocalDate date) {
-        return summarize(getOrCreate(userId, date));
+        Optional<DailyLog> existing = logRepository.findByUserIdAndLogDate(userId, date);
+        if (existing.isPresent()) {
+            return summarize(existing.get());
+        }
+
+        LocalDate today = LocalDate.now(timeProperties.zoneId());
+        if (!date.isBefore(today)) {
+            Optional<NutritionPlan> active = planRepository.findActiveByUserId(userId);
+            if (active.isPresent()) {
+                return projectedDay(date, active.get());
+            }
+        }
+        return emptyDay(date);
     }
 
     @Transactional
@@ -132,33 +158,58 @@ public class DailyLogService {
         return summarize(saved);
     }
 
+    /**
+     * Write-path helper. A brand-new day inherits the current ACTIVE plan. An
+     * existing day that has no plan (pre-V7 row) also adopts it, but only for
+     * today or the future, so past history is never rewritten.
+     */
     private DailyLog getOrCreate(Long userId, LocalDate date) {
-        return logRepository.findByUserIdAndLogDate(userId, date)
-                .orElseGet(() -> logRepository.saveAndFlush(new DailyLog(userId, date)));
+        LocalDate today = LocalDate.now(timeProperties.zoneId());
+        Optional<DailyLog> existing = logRepository.findByUserIdAndLogDate(userId, date);
+
+        if (existing.isPresent()) {
+            DailyLog log = existing.get();
+            if (log.getPlan() == null && !date.isBefore(today)) {
+                Optional<NutritionPlan> active = planRepository.findActiveByUserId(userId);
+                if (active.isPresent()) {
+                    log.setPlan(active.get());
+                    return logRepository.saveAndFlush(log);
+                }
+            }
+            return log;
+        }
+
+        DailyLog created = new DailyLog(userId, date);
+        planRepository.findActiveByUserId(userId).ifPresent(created::setPlan);
+        return logRepository.saveAndFlush(created);
     }
 
     private DailySummaryResponse summarize(DailyLog log) {
         List<MealEntry> entries = entryRepository.findByDailyLogIdOrderByIdAsc(log.getId());
-        TargetResponse targets = profileService.getTargets(log.getUserId());
 
         long consumedKcal = DayMetricsCalculator.consumedKcal(entries);
         BigDecimal protein = DayMetricsCalculator.consumedMacro(entries, MealEntry::getProtein);
         BigDecimal carbs = DayMetricsCalculator.consumedMacro(entries, MealEntry::getCarbs);
         BigDecimal fat = DayMetricsCalculator.consumedMacro(entries, MealEntry::getFat);
-
         MacroTotals consumed = new MacroTotals(consumedKcal, protein, carbs, fat);
+        int cleanEatingPct = DayMetricsCalculator.cleanEatingPct(entries);
+        List<MealEntryResponse> entryDtos = entries.stream().map(MealEntryResponse::of).toList();
+
+        NutritionPlan plan = log.getPlan();
+        if (plan == null) {
+            // Persisted day without a plan: never guess goals from the live profile.
+            return new DailySummaryResponse(log.getLogDate(), log.isGymDay(), log.getWaterMl(), 0,
+                    null, consumed, null, 0, false, cleanEatingPct, entryDtos, null, false);
+        }
+
+        TargetResponse targets = PlanTargetMapper.toTargets(plan);
         MacroTotals remaining = new MacroTotals(
                 targets.targetKcal() - consumedKcal,
                 BigDecimal.valueOf(targets.proteinGrams()).subtract(protein),
                 BigDecimal.valueOf(targets.carbsGrams()).subtract(carbs),
                 BigDecimal.valueOf(targets.fatGrams()).subtract(fat));
-
         long missingToTmb = DayMetricsCalculator.missingToTmb(targets.tmb(), consumedKcal);
-
         boolean inGreenMargin = DayMetricsCalculator.inGreenMargin(consumedKcal, protein, targets);
-
-        int cleanEatingPct = DayMetricsCalculator.cleanEatingPct(entries);
-
         long waterTargetMl = log.isGymDay() ? targets.waterGymMl() : targets.waterRestMl();
 
         return new DailySummaryResponse(
@@ -172,7 +223,27 @@ public class DailyLogService {
                 missingToTmb,
                 inGreenMargin,
                 cleanEatingPct,
-                entries.stream().map(MealEntryResponse::of).toList());
+                entryDtos,
+                plan.getVersion(),
+                true);
+    }
+
+    private DailySummaryResponse projectedDay(LocalDate date, NutritionPlan plan) {
+        TargetResponse targets = PlanTargetMapper.toTargets(plan);
+        MacroTotals zero = new MacroTotals(0, ZERO_MACRO, ZERO_MACRO, ZERO_MACRO);
+        MacroTotals remaining = new MacroTotals(
+                targets.targetKcal(),
+                BigDecimal.valueOf(targets.proteinGrams()),
+                BigDecimal.valueOf(targets.carbsGrams()),
+                BigDecimal.valueOf(targets.fatGrams()));
+        return new DailySummaryResponse(date, true, 0, targets.waterGymMl(), targets, zero, remaining,
+                targets.tmb(), false, 100, List.of(), plan.getVersion(), true);
+    }
+
+    private DailySummaryResponse emptyDay(LocalDate date) {
+        MacroTotals zero = new MacroTotals(0, ZERO_MACRO, ZERO_MACRO, ZERO_MACRO);
+        return new DailySummaryResponse(date, true, 0, 0, null, zero, null, 0, false, 100,
+                List.of(), null, false);
     }
 
     private static String entryName(FoodItem food) {
@@ -180,7 +251,8 @@ public class DailyLogService {
         return composed.length() <= 200 ? composed : composed.substring(0, 200);
     }
 
-    private static String resolveTime(String requested) {
-        return StringUtils.hasText(requested) ? requested : LocalTime.now(ZoneOffset.UTC).format(HH_MM);
+    private String resolveTime(String requested) {
+        return StringUtils.hasText(requested) ? requested
+                : LocalTime.now(timeProperties.zoneId()).format(HH_MM);
     }
 }

@@ -3,17 +3,22 @@ package com.geovanni.miscalorias.daily.domain;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import com.geovanni.miscalorias.nutritionplan.domain.NutritionPlan;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
 /**
- * One row per user per day. Created lazily on first access of that date.
+ * One row per user per day. Created lazily on the first write of that date.
  */
 @Entity
 @Table(name = "daily_logs")
@@ -28,6 +33,14 @@ public class DailyLog {
 
     @Column(name = "log_date", nullable = false)
     private LocalDate logDate;
+
+    /**
+     * Plan that was ACTIVE when the day was created. Null for historical rows
+     * created before V7 and for days created while no plan was active.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "plan_id")
+    private NutritionPlan plan;
 
     @Column(name = "is_gym_day", nullable = false)
     private boolean gymDay = true;
@@ -71,6 +84,14 @@ public class DailyLog {
 
     public LocalDate getLogDate() {
         return logDate;
+    }
+
+    public NutritionPlan getPlan() {
+        return plan;
+    }
+
+    public void setPlan(NutritionPlan plan) {
+        this.plan = plan;
     }
 
     public boolean isGymDay() {

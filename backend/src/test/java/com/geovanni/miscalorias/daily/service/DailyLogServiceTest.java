@@ -7,12 +7,17 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +30,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import com.geovanni.miscalorias.catalog.domain.FoodItem;
 import com.geovanni.miscalorias.catalog.domain.QuickPlate;
 import com.geovanni.miscalorias.catalog.service.CatalogService;
+import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.daily.domain.DailyLog;
 import com.geovanni.miscalorias.daily.domain.MealEntry;
 import com.geovanni.miscalorias.daily.repository.DailyLogRepository;
@@ -34,13 +40,16 @@ import com.geovanni.miscalorias.daily.web.dto.OffPlanEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.QuickPlateEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.ScaleEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.UpdateDailyLogRequest;
-import com.geovanni.miscalorias.profile.service.ProfileService;
-import com.geovanni.miscalorias.profile.web.dto.TargetResponse;
+import com.geovanni.miscalorias.metabolic.MetabolicEquation;
+import com.geovanni.miscalorias.metabolic.NutritionModality;
+import com.geovanni.miscalorias.nutritionplan.domain.NutritionPlan;
+import com.geovanni.miscalorias.nutritionplan.repository.NutritionPlanRepository;
+import com.geovanni.miscalorias.profile.domain.Sex;
 import com.geovanni.miscalorias.shared.web.ResourceNotFoundException;
 
 /**
- * Reference profile: male 70 kg / 170 cm / 25 y, factor 1.48, deficit 0.12.
- * TMB 1643 · TDEE 2431 · target 2139 · green band 2032-2246 · 140 P / 269 C / 56 F.
+ * Reference plan: male 70 kg / 170 cm / 25 y, factor 1.48, recomp -10%.
+ * GER 1643 · GET 2431 · target 2188 · 154 P / 267 C / 56 F, water 2450/2950.
  */
 @ExtendWith(MockitoExtension.class)
 class DailyLogServiceTest {
@@ -48,9 +57,7 @@ class DailyLogServiceTest {
     private static final Long USER_ID = 1L;
     private static final Long LOG_ID = 50L;
     private static final LocalDate DATE = LocalDate.of(2026, 11, 17);
-
-    private static final TargetResponse TARGETS = new TargetResponse(
-            1643, 2431, 2139, 2032, 2246, 140, 126, 269, 56, 2450, 2950);
+    private static final ZoneId ZONE = ZoneId.of("America/Mexico_City");
 
     @Mock
     private DailyLogRepository logRepository;
@@ -59,27 +66,39 @@ class DailyLogServiceTest {
     @Mock
     private CatalogService catalogService;
     @Mock
-    private ProfileService profileService;
+    private NutritionPlanRepository planRepository;
 
     private DailyLogService service;
+    private NutritionPlan plan;
     private DailyLog log;
     private List<MealEntry> store;
 
     @BeforeEach
     void setUp() {
-        service = new DailyLogService(logRepository, entryRepository, catalogService, profileService);
+        service = new DailyLogService(logRepository, entryRepository, catalogService, planRepository,
+                new AppTimeProperties(null));
 
+        plan = planV1();
         log = new DailyLog(USER_ID, DATE);
         ReflectionTestUtils.setField(log, "id", LOG_ID);
+        log.setPlan(plan);
 
         store = new ArrayList<>();
 
-        // Used by every test: resolving the day and summarizing it.
-        when(logRepository.findByUserIdAndLogDate(USER_ID, DATE)).thenReturn(Optional.of(log));
-        // Exceptions thrown before the summary (e.g. entry not found) skip these two.
-        lenient().when(profileService.getTargets(USER_ID)).thenReturn(TARGETS);
+        lenient().when(logRepository.findByUserIdAndLogDate(USER_ID, DATE)).thenReturn(Optional.of(log));
         lenient().when(entryRepository.findByDailyLogIdOrderByIdAsc(LOG_ID))
                 .thenAnswer(inv -> List.copyOf(store));
+    }
+
+    private NutritionPlan planV1() {
+        NutritionPlan created = new NutritionPlan(USER_ID, NutritionModality.RECOMPOSITION,
+                MetabolicEquation.MIFFLIN_ST_JEOR, Sex.MALE, 25,
+                new BigDecimal("70.00"), new BigDecimal("170.00"),
+                1643, new BigDecimal("1.4800"), 2431, new BigDecimal("-0.1000"),
+                2188, 154, 56, 267, Map.<String, Object>of(), Map.<String, Object>of(), null);
+        ReflectionTestUtils.setField(created, "id", 900L);
+        created.activate(1, Instant.parse("2026-11-01T00:00:00Z"));
+        return created;
     }
 
     // ---------- fixtures ----------
@@ -117,7 +136,7 @@ class DailyLogServiceTest {
     }
 
     private void stubLogSave() {
-        when(logRepository.saveAndFlush(any(DailyLog.class))).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(logRepository.saveAndFlush(any(DailyLog.class))).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private MealEntry entryOf(long kcal, String protein, boolean offPlan) {
@@ -128,7 +147,63 @@ class DailyLogServiceTest {
         return entry;
     }
 
-    // ---------- tests ----------
+    // ---------- reads ----------
+
+    @Test
+    void getDayDoesNotInsertWhenTheDayIsMissing() {
+        LocalDate past = LocalDate.now(ZONE).minusDays(30);
+        when(logRepository.findByUserIdAndLogDate(USER_ID, past)).thenReturn(Optional.empty());
+
+        DailySummaryResponse summary = service.getDay(USER_ID, past);
+
+        assertThat(summary.hasPlan()).isFalse();
+        assertThat(summary.targets()).isNull();
+        assertThat(summary.planVersion()).isNull();
+        assertThat(summary.consumed().kcal()).isZero();
+        verify(logRepository, never()).saveAndFlush(any(DailyLog.class));
+        verify(planRepository, never()).findActiveByUserId(anyLong());
+    }
+
+    @Test
+    void getDayProjectsTheActivePlanForTodayOrFutureWithoutWriting() {
+        LocalDate future = LocalDate.now(ZONE).plusDays(3);
+        when(logRepository.findByUserIdAndLogDate(USER_ID, future)).thenReturn(Optional.empty());
+        when(planRepository.findActiveByUserId(USER_ID)).thenReturn(Optional.of(plan));
+
+        DailySummaryResponse summary = service.getDay(USER_ID, future);
+
+        assertThat(summary.hasPlan()).isTrue();
+        assertThat(summary.planVersion()).isEqualTo(1);
+        assertThat(summary.targets().targetKcal()).isEqualTo(2188);
+        assertThat(summary.waterTargetMl()).isEqualTo(2950L);
+        verify(logRepository, never()).saveAndFlush(any(DailyLog.class));
+    }
+
+    @Test
+    void aPersistedDayWithoutPlanKeepsConsumptionButReportsNoTargets() {
+        store.add(entryOf(300, "20.0", false));
+        log.setPlan(null);
+
+        DailySummaryResponse summary = service.getDay(USER_ID, DATE);
+
+        assertThat(summary.hasPlan()).isFalse();
+        assertThat(summary.targets()).isNull();
+        assertThat(summary.remaining()).isNull();
+        assertThat(summary.waterTargetMl()).isZero();
+        assertThat(summary.consumed().kcal()).isEqualTo(300L);
+        assertThat(summary.entries()).hasSize(1);
+    }
+
+    @Test
+    void cleanEatingPctIsHundredWhenNothingLogged() {
+        DailySummaryResponse summary = service.getDay(USER_ID, DATE);
+
+        assertThat(summary.consumed().kcal()).isZero();
+        assertThat(summary.cleanEatingPct()).isEqualTo(100);
+        assertThat(summary.inGreenMargin()).isFalse();
+    }
+
+    // ---------- writes ----------
 
     @Test
     void scaleEntryComputesProportionallyToGrams() {
@@ -141,7 +216,7 @@ class DailyLogServiceTest {
         assertThat(summary.entries()).hasSize(1);
         var entry = summary.entries().getFirst();
         assertThat(entry.entryName()).isEqualTo("Pechuga/Fajitas Pollo 3B (Cocido)");
-        assertThat(entry.kcal()).isEqualTo(248L);        // 165 * 1.5 = 247.5 -> 248
+        assertThat(entry.kcal()).isEqualTo(248L);
         assertThat(entry.protein()).isEqualByComparingTo("46.5");
         assertThat(entry.carbs()).isEqualByComparingTo("0.0");
         assertThat(entry.fat()).isEqualByComparingTo("5.4");
@@ -149,9 +224,24 @@ class DailyLogServiceTest {
         assertThat(entry.loggedTime()).isEqualTo("13:05");
 
         assertThat(summary.consumed().kcal()).isEqualTo(248L);
-        assertThat(summary.consumed().protein()).isEqualByComparingTo("46.5");
-        assertThat(summary.remaining().kcal()).isEqualTo(1891L);
+        assertThat(summary.remaining().kcal()).isEqualTo(1940L);
         assertThat(summary.cleanEatingPct()).isEqualTo(100);
+        assertThat(summary.planVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void creatingANewDayLinksTheCurrentActivePlan() {
+        LocalDate future = LocalDate.now(ZONE).plusDays(1);
+        when(logRepository.findByUserIdAndLogDate(USER_ID, future)).thenReturn(Optional.empty());
+        when(planRepository.findActiveByUserId(USER_ID)).thenReturn(Optional.of(plan));
+        stubLogSave();
+        stubEntrySave();
+
+        DailySummaryResponse summary = service.addOffPlanEntry(USER_ID, future,
+                new OffPlanEntryRequest("Snack", 100, "10:00"));
+
+        assertThat(summary.planVersion()).isEqualTo(1);
+        assertThat(summary.hasPlan()).isTrue();
     }
 
     @Test
@@ -182,7 +272,6 @@ class DailyLogServiceTest {
         DailySummaryResponse summary = service.addOffPlanEntry(USER_ID, DATE,
                 new OffPlanEntryRequest("Tacos al pastor", 200, "21:00"));
 
-        // 248 clean / 448 total = 55.35% -> 55
         assertThat(summary.consumed().kcal()).isEqualTo(448L);
         assertThat(summary.cleanEatingPct()).isEqualTo(55);
         assertThat(summary.entries()).hasSize(2);
@@ -192,43 +281,34 @@ class DailyLogServiceTest {
     }
 
     @Test
-    void cleanEatingPctIsHundredWhenNothingLogged() {
-        DailySummaryResponse summary = service.getDay(USER_ID, DATE);
-
-        assertThat(summary.consumed().kcal()).isZero();
-        assertThat(summary.cleanEatingPct()).isEqualTo(100);
-        assertThat(summary.inGreenMargin()).isFalse();
-    }
-
-    @Test
     void missingToTmbNeverGoesBelowZero() {
         stubEntrySave();
 
         DailySummaryResponse light = service.addOffPlanEntry(USER_ID, DATE,
                 new OffPlanEntryRequest("Snack", 500, "10:00"));
-        assertThat(light.missingToTmb()).isEqualTo(1143L);   // 1643 - 500
+        assertThat(light.missingToTmb()).isEqualTo(1143L);
 
         DailySummaryResponse heavy = service.addOffPlanEntry(USER_ID, DATE,
                 new OffPlanEntryRequest("Banquete", 2000, "20:00"));
         assertThat(heavy.consumed().kcal()).isEqualTo(2500L);
-        assertThat(heavy.missingToTmb()).isZero();           // max(0, 1643 - 2500)
+        assertThat(heavy.missingToTmb()).isZero();
     }
 
     @Test
     void inGreenMarginRequiresCaloriesAndProtein() {
-        store.add(entryOf(2139, "140.0", false));
+        store.add(entryOf(2188, "154.0", false));
         assertThat(service.getDay(USER_ID, DATE).inGreenMargin()).isTrue();
 
         store.clear();
-        store.add(entryOf(2139, "125.0", false));            // protein below the 90% floor
+        store.add(entryOf(2188, "130.0", false));
         assertThat(service.getDay(USER_ID, DATE).inGreenMargin()).isFalse();
 
         store.clear();
-        store.add(entryOf(1900, "140.0", false));            // below the -5% band
+        store.add(entryOf(1900, "154.0", false));
         assertThat(service.getDay(USER_ID, DATE).inGreenMargin()).isFalse();
 
         store.clear();
-        store.add(entryOf(2400, "140.0", false));            // above the +5% band
+        store.add(entryOf(2400, "154.0", false));
         assertThat(service.getDay(USER_ID, DATE).inGreenMargin()).isFalse();
     }
 
