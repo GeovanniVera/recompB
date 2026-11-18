@@ -3,6 +3,8 @@ package com.geovanni.miscalorias;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 import org.flywaydb.core.Flyway;
@@ -38,10 +40,10 @@ class FlywayMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesEveryMigrationIncludingV9() {
+    void appliesEveryMigrationIncludingV10() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
-        assertThat(flyway.info().applied()).hasSize(9);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
+        assertThat(flyway.info().applied()).hasSize(10);
     }
 
     @Test
@@ -79,7 +81,7 @@ class FlywayMigrationIT {
         assertThat(row.get("training_type")).isEqualTo("LEGACY");
         assertThat(row.get("valid_to")).isNull();
         assertThat(((Date) row.get("valid_from")).toLocalDate())
-                .isEqualTo(((java.sql.Timestamp) row.get("created_at")).toLocalDateTime().toLocalDate());
+                .isEqualTo(toLocalDate(row.get("created_at")));
     }
 
     @Test
@@ -124,5 +126,19 @@ class FlywayMigrationIT {
                 "select count(*) from daily_logs where plan_id is not null", Integer.class);
 
         assertThat(linked).isZero();
+    }
+
+    /** MySQL DATETIME may surface as Timestamp or LocalDateTime depending on the driver. */
+    private static LocalDate toLocalDate(Object value) {
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toLocalDateTime().toLocalDate();
+        }
+        if (value instanceof LocalDateTime dateTime) {
+            return dateTime.toLocalDate();
+        }
+        if (value instanceof Date date) {
+            return date.toInstant().atZone(java.time.ZoneOffset.UTC).toLocalDate();
+        }
+        throw new IllegalArgumentException("Unexpected date value: " + value);
     }
 }

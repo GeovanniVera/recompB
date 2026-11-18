@@ -73,7 +73,7 @@ class FirstMilestoneIT {
 
     @Test
     void firstMilestoneKeepsHistoricalTargetsImmutable() {
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
 
         LocalDate today = LocalDate.now(timeProperties.zoneId());
         Long userId = seedUser();

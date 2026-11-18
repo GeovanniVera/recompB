@@ -41,11 +41,11 @@ class BodyMeasurementMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesAllNineMigrations() {
+    void appliesAllMigrations() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("9");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("10");
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9");
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
     }
 
     @Test

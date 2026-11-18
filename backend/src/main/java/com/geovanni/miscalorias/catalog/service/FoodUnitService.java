@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.http.HttpStatus;
@@ -86,6 +87,23 @@ public class FoodUnitService {
     }
 
     /**
+     * Resolves a unit that belongs to the given food and can be used for a
+     * calculation. The caller uses the returned label for display; macros and the
+     * base amount still come from {@link #calculatePortion(Long, Long, BigDecimal)}.
+     */
+    @Transactional(readOnly = true)
+    public FoodUnit requireUsableUnit(Long foodItemId, Long unitId) {
+        FoodUnit unit = unitRepository.findByIdAndFoodItemId(unitId, foodItemId)
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "invalid_unit",
+                        "La unidad no pertenece a este alimento"));
+        if (unit.getGramsEquivalent() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "invalid_unit",
+                    "La unidad no tiene una equivalencia definida y no puede usarse para el cálculo");
+        }
+        return unit;
+    }
+
+    /**
      * Exact conversion for standard labels, preferred over any stored value so a
      * mistyped equivalence for 'g'/'kg'/'ml'/'l' cannot corrupt calculations.
      */
@@ -117,7 +135,10 @@ public class FoodUnitService {
         requireCustomOwned(food, userId);
 
         String label = request.label().trim();
-        FoodUnit unit = unitRepository.findByFoodItemIdAndLabel(foodItemId, label).orElse(null);
+        // The unique key uses a case-insensitive collation, so normalize the Java
+        // lookup key as well to keep the intent explicit and consistent.
+        String lookupLabel = label.toLowerCase(Locale.ROOT);
+        FoodUnit unit = unitRepository.findByFoodItemIdAndLabel(foodItemId, lookupLabel).orElse(null);
         if (unit == null) {
             unit = new FoodUnit(food, label, request.gramsEquivalent(),
                     Boolean.TRUE.equals(request.isDefault()));
@@ -156,7 +177,15 @@ public class FoodUnitService {
         if (extras != null) {
             for (CreateFoodUnitRequest extra : extras) {
                 String label = extra.label() == null ? null : extra.label().trim();
-                if (label == null || label.isBlank() || !used.add(label)) {
+                if (label == null || label.isBlank()) {
+                    continue;
+                }
+                // The DB unique key (food_item_id, label) uses utf8mb4_unicode_ci,
+                // so collisions must be detected case-insensitively too. The
+                // normalized key is only for dedup; the entity keeps the original
+                // trimmed label so user-visible labels are unchanged.
+                String key = label.toLowerCase(Locale.ROOT);
+                if (!used.add(key)) {
                     continue;
                 }
                 validExtras.add(extra);
