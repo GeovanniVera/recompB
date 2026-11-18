@@ -20,6 +20,7 @@ import { CatalogApi } from '../../core/catalog.api';
 import { DailyApi } from '../../core/daily.api';
 import { formatDate, nowTime, todayIso } from '../../core/date.util';
 import { clampPercent, inputValue } from '../../core/dom.util';
+import { PlanStateService } from '../../core/plan-state.service';
 import { Sheet } from '../../shared/sheet';
 
 /** Required Spanish bucket labels (the shared model labels differ). */
@@ -98,6 +99,10 @@ export class TodayPage implements OnInit {
   private readonly catalog = inject(CatalogApi);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fb = inject(FormBuilder);
+  private readonly planState = inject(PlanStateService);
+
+  /** Read-only view of the plan already loaded by the onboarding guard; never triggers HTTP. */
+  readonly ambientModality = computed(() => this.planState.activePlan()?.modality ?? null);
 
   readonly date = signal(todayIso());
   readonly dateLabel = computed(() => formatDate(this.date()));
@@ -117,6 +122,10 @@ export class TodayPage implements OnInit {
   // ---- unified entry sheet ----
   readonly sheetOpen = signal(false);
   readonly editingEntry = signal<MealEntry | null>(null);
+
+  // ---- hydration drawer ----
+  readonly waterSheetOpen = signal(false);
+  readonly waterQuickOptions = [250, 500, 750];
 
   readonly entryForm = this.fb.group(
     {
@@ -320,6 +329,14 @@ export class TodayPage implements OnInit {
 
   addWater(ml: number): void {
     this.apply(this.daily.patchDay(this.date(), { addWaterMl: ml }), 'No pudimos registrar el agua.');
+  }
+
+  openWaterSheet(): void {
+    this.waterSheetOpen.set(true);
+  }
+
+  closeWaterSheet(): void {
+    this.waterSheetOpen.set(false);
   }
 
   // ---------- quick plates ----------

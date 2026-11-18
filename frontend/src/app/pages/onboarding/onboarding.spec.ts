@@ -105,27 +105,13 @@ describe('Onboarding', () => {
     vi.restoreAllMocks();
   });
 
-  async function advanceToProposal(): Promise<void> {
-    const component = fixture.componentInstance;
-    component.form.patchValue({
-      sex: 'FEMALE',
-      birthDate: '1990-01-01',
-      heightCm: 168,
-      weightKg: 68,
-    });
-    component.next();
+  async function settledText(): Promise<string> {
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(component.step()).toBe(2);
-
-    component.next();
-    fixture.detectChanges();
-    expect(component.step()).toBe(3);
-
-    component.next();
-    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  /** Flushes the four-step chain in order and returns the proposal request body. */
+  /** Flushes the five-step request chain in order and returns the proposal request body. */
   function flushProposalChain(): Record<string, unknown> {
     http.expectOne('/api/profile').flush(PROFILE);
     http.expectOne('/api/activity-profile').flush(ACTIVITY);
@@ -137,10 +123,39 @@ describe('Onboarding', () => {
     return body;
   }
 
-  async function settledText(): Promise<string> {
-    await fixture.whenStable();
+  /**
+   * Fills step 1, advances through steps 2, 3 and 4, then the fourth `next()`
+   * triggers `calculate()`. Flushing the chain lands on step 5 (proposal).
+   */
+  async function advanceToProposal(): Promise<Record<string, unknown>> {
+    const component = fixture.componentInstance;
+    component.form.patchValue({
+      sex: 'FEMALE',
+      birthDate: '1990-01-01',
+      heightCm: 168,
+      weightKg: 68,
+    });
+
+    component.next();
     fixture.detectChanges();
-    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(component.step()).toBe(2);
+
+    component.next();
+    fixture.detectChanges();
+    expect(component.step()).toBe(3);
+
+    component.next();
+    fixture.detectChanges();
+    expect(component.step()).toBe(4);
+
+    component.next();
+    fixture.detectChanges();
+    expect(component.busy()).toBe(true);
+
+    const body = flushProposalChain();
+    await settledText();
+    expect(component.step()).toBe(5);
+    return body;
   }
 
   it('bloquea el avance y muestra el error si la fecha de nacimiento es menor de 18', async () => {
@@ -160,8 +175,7 @@ describe('Onboarding', () => {
   });
 
   it('muestra los macros del backend y confirma la propuesta', async () => {
-    await advanceToProposal();
-    const body = flushProposalChain();
+    const body = await advanceToProposal();
 
     // The client sends inputs only: no locally computed calories or macros.
     expect(Object.keys(body)).not.toContain('targetKcal');
@@ -171,13 +185,14 @@ describe('Onboarding', () => {
     expect(body['weightReferenceKg']).toBe(68);
 
     let text = await settledText();
-    expect(fixture.componentInstance.step()).toBe(4);
+    expect(fixture.componentInstance.step()).toBe(5);
     expect(text).toContain('2222');
     expect(text).toContain('155');
     expect(text).toContain('77');
     expect(text).toContain('288');
     expect(text).toContain('Peso de referencia estimado.');
 
+    expect(fixture.componentInstance.step()).toBe(5);
     fixture.componentInstance.confirm();
 
     const confirmRequest = http.expectOne('/api/nutrition-plans/55/confirm');
@@ -190,9 +205,8 @@ describe('Onboarding', () => {
     expect(text).toContain('2222');
   });
 
-  it('rechaza la propuesta y vuelve al paso 3', async () => {
+  it('rechaza la propuesta y vuelve al paso 4', async () => {
     await advanceToProposal();
-    flushProposalChain();
     await settledText();
 
     fixture.componentInstance.reject();
@@ -202,8 +216,61 @@ describe('Onboarding', () => {
     rejectRequest.flush({});
 
     const text = await settledText();
-    expect(fixture.componentInstance.step()).toBe(3);
+    expect(fixture.componentInstance.step()).toBe(4);
     expect(fixture.componentInstance.proposal()).toBeNull();
     expect(text).toContain('Descartamos la propuesta');
+  });
+
+  it('ajusta el entrenamiento a cero días y restaura los valores al volver', async () => {
+    const component = fixture.componentInstance;
+    component.form.patchValue({
+      sex: 'FEMALE',
+      birthDate: '1990-01-01',
+      heightCm: 168,
+      weightKg: 68,
+    });
+    component.next();
+    fixture.detectChanges();
+    expect(component.step()).toBe(2);
+    component.next();
+    fixture.detectChanges();
+    expect(component.step()).toBe(3);
+
+    const dayRadios = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      'input[formcontrolname="trainingDaysPerWeek"]',
+    );
+    dayRadios[0].click();
+    fixture.detectChanges();
+
+    expect(component.form.controls.trainingType.value).toBe('NONE');
+    expect(component.form.controls.trainingMinutes.value).toBe(0);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Minutos por sesión');
+
+    dayRadios[3].click();
+    fixture.detectChanges();
+
+    expect(component.form.controls.trainingType.value).toBe('MIXED');
+    expect(component.form.controls.trainingMinutes.value).toBe(60);
+    expect(component.form.controls.trainingIntensity.value).toBe('MODERATE');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Minutos por sesión');
+  });
+
+  it('muestra los parámetros del backend en el desplegable de la propuesta', async () => {
+    await advanceToProposal();
+    await settledText();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const details = root.querySelector<HTMLDetailsElement>('details.accordion');
+    expect(details).not.toBeNull();
+    expect(details?.querySelector('summary')?.textContent).toContain('¿Cómo lo calculamos?');
+
+    const parameters = details?.textContent ?? '';
+    expect(parameters).toContain('1499');
+    expect(parameters).toContain('1.55');
+    expect(parameters).toContain('2323');
+    expect(parameters).toContain('-12');
+    expect(parameters).toContain('68');
+    expect(parameters).toContain('36');
+    expect(parameters).toContain('Peso de referencia estimado.');
   });
 });

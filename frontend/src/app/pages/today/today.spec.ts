@@ -292,4 +292,28 @@ describe('TodayPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
   });
+
+  it('abre el cajón de hidratación y registra 250 ml con PATCH al día', async () => {
+    await render();
+
+    page.openWaterSheet();
+    fixture.detectChanges();
+    expect(page.waterSheetOpen()).toBe(true);
+
+    const button = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.water-quick__btn'),
+    ).find((candidate) => candidate.textContent?.trim() === '250 ml') as HTMLButtonElement | undefined;
+    expect(button).toBeTruthy();
+    button!.click();
+
+    const patch = http.expectOne((candidate) =>
+      candidate.url === '/api/daily-logs/2026-11-16' && candidate.method === 'PATCH',
+    );
+    expect(patch.request.body).toEqual({ addWaterMl: 250 });
+    patch.flush(SUMMARY);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.waterSheetOpen()).toBe(false);
+  });
 });

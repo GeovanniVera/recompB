@@ -3,12 +3,10 @@ import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@
 import { Router } from '@angular/router';
 import { catchError, of, switchMap, tap } from 'rxjs';
 import { apiMessage } from '../../core/api-error';
+import { todayIso } from '../../core/date.util';
 import {
-  DAILY_ACTIVITY_LEVELS,
   DailyActivityLevel,
-  METABOLIC_EQUATIONS,
   MetabolicEquation,
-  NUTRITION_MODALITIES,
   NutritionModality,
   NutritionPlan,
   SEXES,
@@ -42,14 +40,90 @@ export class Onboarding {
   readonly info = signal<string | null>(null);
   readonly proposal = signal<NutritionPlan | null>(null);
 
-  readonly steps = [1, 2, 3, 4];
+  readonly steps = [1, 2, 3, 4, 5];
 
   readonly sexes = SEXES;
-  readonly activityLevels = DAILY_ACTIVITY_LEVELS;
   readonly intensities = TRAINING_INTENSITIES;
   readonly trainingTypes = TRAINING_TYPES;
-  readonly modalities = NUTRITION_MODALITIES;
-  readonly equations = METABOLIC_EQUATIONS;
+
+  /** Real-life NEAT scenarios; the backend LEGACY value is intentionally excluded. */
+  readonly activityChoices: ReadonlyArray<{
+    value: DailyActivityLevel;
+    title: string;
+    description: string;
+  }> = [
+    {
+      value: 'SEDENTARY',
+      title: 'Sedentario',
+      description: 'Trabajo sentado y me muevo poco.',
+    },
+    {
+      value: 'LIGHT',
+      title: 'Ligero',
+      description: 'Camino ratos sueltos y hago tareas ligeras.',
+    },
+    {
+      value: 'MODERATE',
+      title: 'Moderado',
+      description: 'Camino varias veces al día y estoy seguido en movimiento.',
+    },
+    {
+      value: 'ACTIVE',
+      title: 'Activo',
+      description: 'Camino mucho o tengo un trabajo físico.',
+    },
+    {
+      value: 'VERY_ACTIVE',
+      title: 'Muy activo',
+      description: 'Me muevo o entreno físicamente casi todo el día.',
+    },
+  ];
+
+  readonly trainingDays = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+
+  readonly modalityChoices: ReadonlyArray<{
+    value: NutritionModality;
+    title: string;
+    description: string;
+  }> = [
+    {
+      value: 'RECOMPOSITION',
+      title: 'Recomposición',
+      description: 'Gana músculo y baja grasa al mismo tiempo.',
+    },
+    {
+      value: 'FAT_LOSS',
+      title: 'Pérdida de grasa',
+      description: 'Baja de peso cuidando tu masa magra.',
+    },
+    {
+      value: 'BULKING',
+      title: 'Volumen',
+      description: 'Sube de peso ganando músculo y fuerza.',
+    },
+    {
+      value: 'MAINTENANCE',
+      title: 'Mantenimiento',
+      description: 'Conserva tu peso y tu composición actual.',
+    },
+  ];
+
+  readonly equationChoices: ReadonlyArray<{
+    value: MetabolicEquation;
+    title: string;
+    description: string;
+  }> = [
+    {
+      value: 'MIFFLIN_ST_JEOR',
+      title: 'Mifflin-St Jeor',
+      description: 'La más usada: buena base para la mayoría de las personas.',
+    },
+    {
+      value: 'HARRIS_BENEDICT',
+      title: 'Harris-Benedict',
+      description: 'La clásica, útil si prefieres su fórmula tradicional.',
+    },
+  ];
 
   private readonly labels: Record<string, string> = {
     MALE: 'Hombre',
@@ -92,9 +166,45 @@ export class Onboarding {
     equation: ['MIFFLIN_ST_JEOR' as MetabolicEquation, Validators.required],
   });
 
+  /** Previous day count, used to restore defaults when leaving the "no training" case. */
+  private lastTrainingDays = 3;
+
+  /** Display-only age from the birthDate control; the validator stays authoritative. */
+  displayAge(): number | null {
+    const iso = this.form.controls.birthDate.value;
+    const birth = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+    const today = /^(\d{4})-(\d{2})-(\d{2})$/.exec(todayIso());
+    if (birth === null || today === null) {
+      return null;
+    }
+    let age = Number(today[1]) - Number(birth[1]);
+    if (
+      Number(today[2]) < Number(birth[2]) ||
+      (Number(today[2]) === Number(birth[2]) && Number(today[3]) < Number(birth[3]))
+    ) {
+      age -= 1;
+    }
+    return age >= 0 ? age : null;
+  }
+
+  /** Keeps the dependent training fields coherent with the chosen day count. */
+  onTrainingDaysChange(): void {
+    const days = this.form.controls.trainingDaysPerWeek.value;
+    if (days === 0) {
+      this.form.patchValue({ trainingMinutes: 0, trainingType: 'NONE' as TrainingType });
+    } else if (this.lastTrainingDays === 0) {
+      this.form.patchValue({
+        trainingMinutes: 60,
+        trainingIntensity: 'MODERATE' as TrainingIntensity,
+        trainingType: 'MIXED' as TrainingType,
+      });
+    }
+    this.lastTrainingDays = days;
+  }
+
   next(): void {
     const step = this.step();
-    if (step >= 4 || this.busy()) {
+    if (step >= 5 || this.busy()) {
       return;
     }
     const controls = this.stepControls(step);
@@ -106,7 +216,7 @@ export class Onboarding {
     }
     this.error.set(null);
     this.info.set(null);
-    if (step === 3) {
+    if (step === 4) {
       this.calculate();
     } else {
       this.step.set(step + 1);
@@ -115,7 +225,7 @@ export class Onboarding {
 
   back(): void {
     const step = this.step();
-    if (step <= 1 || step >= 4 || this.busy()) {
+    if (step <= 1 || step >= 5 || this.busy()) {
       return;
     }
     this.error.set(null);
@@ -176,7 +286,7 @@ export class Onboarding {
         next: (proposal) => {
           this.busy.set(false);
           this.proposal.set(proposal);
-          this.step.set(4);
+          this.step.set(5);
         },
         error: (error: unknown) => {
           this.busy.set(false);
@@ -243,7 +353,7 @@ export class Onboarding {
         this.busy.set(false);
         this.proposal.set(null);
         this.info.set('Descartamos la propuesta. Ajusta tus datos si quieres generar otra.');
-        this.step.set(3);
+        this.step.set(4);
       },
       error: (error: unknown) => {
         this.busy.set(false);
@@ -258,14 +368,15 @@ export class Onboarding {
       case 1:
         return [controls.sex, controls.birthDate, controls.heightCm, controls.weightKg];
       case 2:
+        return [controls.dailyActivityLevel];
+      case 3:
         return [
-          controls.dailyActivityLevel,
           controls.trainingDaysPerWeek,
           controls.trainingMinutes,
           controls.trainingIntensity,
           controls.trainingType,
         ];
-      case 3:
+      case 4:
         return [controls.modality, controls.equation];
       default:
         return [];
