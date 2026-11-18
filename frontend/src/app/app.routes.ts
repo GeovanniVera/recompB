@@ -33,6 +33,18 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/plan/plan').then((m) => m.PlanPage),
     title: 'Mi Plan | Recomp3B',
   },
+  {
+    path: 'catalog',
+    canActivate: [authGuard, onboardingGuard],
+    loadComponent: () => import('./pages/catalog/catalog').then((m) => m.CatalogPage),
+    title: 'Catálogo | Recomp3B',
+  },
+  {
+    path: 'recipes',
+    canActivate: [authGuard, onboardingGuard],
+    loadComponent: () => import('./pages/recipes/recipes').then((m) => m.RecipesPage),
+    title: 'Recetas | Recomp3B',
+  },
   { path: '', pathMatch: 'full', redirectTo: 'today' },
   { path: 'dashboard', redirectTo: 'today', pathMatch: 'full' },
   { path: '**', redirectTo: 'today' },

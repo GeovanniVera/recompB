@@ -30,5 +30,15 @@ export class BottomNav {
       label: 'Mi Plan',
       icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8a7 7 0 0 1 14 0',
     },
+    {
+      path: '/catalog',
+      label: 'Catálogo',
+      icon: 'M4 6h16M4 12h16M4 18h16',
+    },
+    {
+      path: '/recipes',
+      label: 'Recetas',
+      icon: 'M6 10a6 6 0 0 1 12 0M4 12h16v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Z',
+    },
   ];
 }

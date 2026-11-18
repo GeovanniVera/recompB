@@ -202,15 +202,15 @@
     @if (result(); as r) {
       @if (r.adjustmentSuggested) {
         <div class="result">
-          <p class="alert">{{ r.message }}</p>
-          <button
-            class="btn btn--ghost btn--block"
-            type="button"
-            (click)="applyDeficit()"
-            [disabled]="applyingDeficit() || deficitApplied()"
-          >
-            {{ deficitApplied() ? 'Déficit actualizado a 14%' : 'Aplicar déficit 14%' }}
-          </button>
+          @if (r.message) {
+            <p class="alert" role="status">{{ r.message }}</p>
+          }
+          @if (r.suggestedDeficitPct !== null) {
+            <p class="tiny muted">
+              Sugerencia informativa del servidor: {{ suggestedDeficitLabel(r.suggestedDeficitPct) }}.
+              La decisión se toma en la revisión de 14 días.
+            </p>
+          }
         </div>
       } @else {
         <p class="tiny muted">
@@ -223,7 +223,7 @@
 
   <section class="stack-2">
     <div class="row row--between">
-      <h2 class="card__title">Historial</h2>
+      <h2 class="card__title">Historial de marcas</h2>
       <span class="card__hint">{{ checkIns().length }} marcas</span>
     </div>
 
@@ -245,6 +245,183 @@
         </p>
         @if (checkIn.note) {
           <p class="tiny">{{ checkIn.note }}</p>
+        }
+      </article>
+    }
+  </section>
+
+  <section class="card stack-2">
+    <div class="card__head">
+      <h2 class="card__title">Mediciones corporales</h2>
+      <span class="card__hint">peso real registrado</span>
+    </div>
+
+    @if (latestMeasurement(); as latest) {
+      <p class="tiny muted">
+        Última medición: {{ formatDateLong(latest.measuredOn) }} ·
+        <span class="num">{{ latest.weightKg }} kg</span>
+      </p>
+    } @else {
+      <p class="tiny muted">Aún no registraste mediciones corporales.</p>
+    }
+
+    <form class="stack-2" [formGroup]="measurementForm" (ngSubmit)="submitMeasurement()" novalidate>
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="measurement-date">Fecha de medición</label>
+          <input id="measurement-date" class="input" type="date" formControlName="measuredOn" [max]="today" />
+          @if (measurementSubmitted() && measurementForm.controls.measuredOn.invalid) {
+            <span class="field__error" role="alert">Elegí una fecha.</span>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="measurement-weight">Peso (kg)</label>
+          <input id="measurement-weight" class="input" type="number" step="0.1" formControlName="weightKg" />
+          @if (measurementSubmitted() && measurementForm.controls.weightKg.invalid) {
+            <span class="field__error" role="alert">El peso debe estar entre 20 y 400 kg.</span>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="measurement-waist">Cintura (cm, opcional)</label>
+          <input id="measurement-waist" class="input" type="number" step="0.1" formControlName="waistCm" />
+          @if (measurementSubmitted() && measurementForm.controls.waistCm.invalid) {
+            <span class="field__error" role="alert">La cintura debe estar entre 30 y 300 cm.</span>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="measurement-hip">Cadera (cm, opcional)</label>
+          <input id="measurement-hip" class="input" type="number" step="0.1" formControlName="hipCm" />
+          @if (measurementSubmitted() && measurementForm.controls.hipCm.invalid) {
+            <span class="field__error" role="alert">La cadera debe estar entre 30 y 300 cm.</span>
+          }
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label class="field__label" for="measurement-fat">Grasa corporal (%, opcional)</label>
+          <input id="measurement-fat" class="input" type="number" step="0.1" formControlName="bodyFatPct" />
+          @if (measurementSubmitted() && measurementForm.controls.bodyFatPct.invalid) {
+            <span class="field__error" role="alert">La grasa corporal va de 2% a 70%.</span>
+          }
+        </div>
+        <div class="field">
+          <label class="field__label" for="measurement-source">Origen</label>
+          <select id="measurement-source" class="input" formControlName="source">
+            @for (source of sources; track source) {
+              <option [value]="source">{{ sourceLabels[source] }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="measurement-note">Nota (opcional)</label>
+        <input id="measurement-note" class="input" placeholder="Cómo te sentiste" formControlName="note" />
+        @if (measurementSubmitted() && measurementForm.controls.note.invalid) {
+          <span class="field__error" role="alert">Usá como máximo 500 caracteres.</span>
+        }
+      </div>
+
+      <button class="btn btn--primary btn--block" type="submit" [disabled]="savingMeasurement()">
+        {{ savingMeasurement() ? 'Guardando…' : 'Guardar medición' }}
+      </button>
+      <p class="tiny muted">
+        Podés registrar fechas pasadas. Una carga atrasada no sobrescribe las mediciones posteriores.
+      </p>
+    </form>
+
+    @if (measurements().length) {
+      <div class="stack-2">
+        <h3 class="card__title">Historial de mediciones</h3>
+        @for (measurement of measurements(); track measurement.id) {
+          <article class="checkin">
+            <div class="row row--between">
+              <span class="checkin__date">{{ formatDate(measurement.measuredOn) }}</span>
+              <span class="checkin__weight num">{{ measurement.weightKg }} kg</span>
+            </div>
+            <p class="tiny muted num">
+              @if (measurement.waistCm !== null) {
+                cintura {{ measurement.waistCm }} cm ·
+              }
+              origen {{ sourceLabels[measurement.source] }}
+            </p>
+            @if (measurement.note) {
+              <p class="tiny">{{ measurement.note }}</p>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="card stack-2">
+    <div class="card__head">
+      <h2 class="card__title">Revisión de 14 días</h2>
+      <button class="btn btn--ghost" type="button" (click)="runEvaluation()" [disabled]="running()">
+        {{ running() ? 'Evaluando…' : 'Ejecutar revisión de 14 días' }}
+      </button>
+    </div>
+
+    @if (decisionSuccess()) {
+      <p class="alert decision-success" role="status">{{ decisionSuccess() }}</p>
+    }
+
+    @if (!evaluations().length) {
+      <p class="empty">Todavía no hay revisiones registradas.</p>
+    }
+
+    @for (evaluation of evaluations(); track evaluation.id) {
+      <article class="evaluation">
+        <div class="row row--between">
+          <span class="evaluation__period num">
+            {{ formatDate(evaluation.periodStart) }} – {{ formatDate(evaluation.periodEnd) }}
+          </span>
+          <span class="pill" [class.pill--warn]="evaluation.evaluationStatus === 'PROPOSE_ADJUSTMENT'">
+            {{ statusLabels[evaluation.evaluationStatus] }}
+          </span>
+        </div>
+
+        <div class="evaluation__metrics tiny muted num">
+          @if (evaluation.weightStartAvg !== null) {
+            <span>Inicio {{ evaluation.weightStartAvg }} kg</span>
+          }
+          @if (evaluation.weightEndAvg !== null) {
+            <span>Fin {{ evaluation.weightEndAvg }} kg</span>
+          }
+          @if (evaluation.weightChangePct !== null) {
+            <span>Variación {{ evaluation.weightChangePct }}%</span>
+          }
+          @if (evaluation.adherencePct !== null) {
+            <span>Adherencia {{ evaluation.adherencePct }}%</span>
+          }
+        </div>
+
+        @if (evaluation.recommendation) {
+          <p class="tiny">{{ evaluation.recommendation }}</p>
+        }
+
+        @if (evaluation.decision === 'PENDING' && evaluation.evaluationStatus === 'PROPOSE_ADJUSTMENT') {
+          <div class="evaluation__actions">
+            <button
+              class="btn btn--primary"
+              type="button"
+              (click)="decide(evaluation.id, 'ACCEPTED')"
+              [disabled]="deciding() === evaluation.id"
+            >
+              Aceptar ajuste y crear nueva versión del plan
+            </button>
+            <button
+              class="btn btn--ghost"
+              type="button"
+              (click)="decide(evaluation.id, 'REJECTED')"
+              [disabled]="deciding() === evaluation.id"
+            >
+              Rechazar y mantener plan actual
+            </button>
+          </div>
+        } @else if (evaluation.decision !== 'PENDING') {
+          <p class="tiny muted">Decisión: {{ evaluation.decision === 'ACCEPTED' ? 'aceptada' : 'rechazada' }}.</p>
         }
       </article>
     }

@@ -1,0 +1,276 @@
+<main class="app-shell">
+  <header class="page-head">
+    <div>
+      <h1 class="page-head__title">Catálogo de alimentos</h1>
+      <p class="page-head__sub">Alimentos del sistema y los tuyos</p>
+    </div>
+    @if (busy()) {
+      <span class="pill">Guardando…</span>
+    }
+  </header>
+
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  }
+
+  <section class="card" aria-labelledby="catalog-list-title">
+    <div class="card__head">
+      <h2 class="card__title" id="catalog-list-title">Alimentos</h2>
+      <span class="card__hint num">{{ customCount() }} personalizados</span>
+    </div>
+
+    <div class="filters" role="group" aria-label="Filtrar por origen">
+      @for (option of filters; track option.value) {
+        <button
+          type="button"
+          class="btn btn--ghost btn--small"
+          [class.is-active]="filter() === option.value"
+          [attr.aria-pressed]="filter() === option.value"
+          (click)="setFilter(option.value)"
+        >
+          {{ option.label }}
+        </button>
+      }
+    </div>
+
+    <label class="field">
+      <span class="field__label">Buscar</span>
+      <input
+        class="input"
+        type="search"
+        placeholder="Nombre o marca"
+        [value]="query()"
+        (input)="onQuery($any($event.target).value)"
+      />
+    </label>
+
+    @if (loading()) {
+      <p class="empty">Cargando el catálogo…</p>
+    } @else {
+      <div class="food-list">
+        @for (food of visibleFoods(); track food.id) {
+          <article
+            class="food-item"
+            [class.is-selected]="selectedFood()?.id === food.id"
+            [class.food-item--custom]="food.scope === 'CUSTOM'"
+          >
+            <button type="button" class="food-item__main" (click)="selectFood(food)">
+              <span class="row row--between">
+                <span class="strong">{{ food.name }}</span>
+                <span
+                  class="pill"
+                  [class.pill--ok]="food.scope === 'CUSTOM'"
+                  >{{ scopeLabel(food.scope) }}</span
+                >
+              </span>
+              <span class="tiny muted">
+                {{ basisLabel[food.basis] }} · {{ food.stateTag }}
+                @if (food.brand) {
+                  · {{ food.brand }}
+                }
+              </span>
+              <span class="tiny muted num">
+                {{ food.kcalPer100g }} kcal · P {{ food.proteinPer100g }} · C
+                {{ food.carbsPer100g }} · G {{ food.fatPer100g }}
+              </span>
+            </button>
+
+            <div class="unit-chips">
+              @for (unit of food.units; track unit.id) {
+                <span class="unit-chip">
+                  {{ unit.label }}
+                  @if (isAmbiguous(unit)) {
+                    <span class="pill pill--warn">Sin equivalencia</span>
+                  } @else {
+                    <span class="tiny muted num">{{ unit.gramsEquivalent }} g</span>
+                  }
+                </span>
+              } @empty {
+                <span class="tiny muted">Sin unidades configuradas</span>
+              }
+            </div>
+
+            @if (food.scope === 'CUSTOM') {
+              <div class="row">
+                <button class="btn btn--ghost btn--small" type="button" (click)="editFood(food)">
+                  Editar
+                </button>
+                <button
+                  class="btn btn--quiet btn--small btn--danger"
+                  type="button"
+                  (click)="archiveFood(food)"
+                  [disabled]="busy()"
+                >
+                  Archivar
+                </button>
+              </div>
+            }
+          </article>
+        } @empty {
+          <p class="empty">No hay alimentos para este filtro.</p>
+        }
+      </div>
+    }
+
+    <button class="btn btn--primary btn--block" type="button" (click)="openNewFood()">
+      Nuevo alimento personalizado
+    </button>
+  </section>
+
+  @if (formOpen()) {
+    <section class="card" aria-labelledby="food-form-title">
+      <div class="card__head">
+        <h2 class="card__title" id="food-form-title">
+          {{ editingFoodId() === null ? 'Nuevo alimento' : 'Editar alimento' }}
+        </h2>
+        <button class="btn btn--quiet btn--small" type="button" (click)="closeForm()">Cancelar</button>
+      </div>
+
+      <form [formGroup]="foodForm" (ngSubmit)="saveFood()" novalidate>
+        <div class="grid-2">
+          <label class="field field--wide">
+            <span class="field__label">Nombre</span>
+            <input class="input" type="text" formControlName="name" placeholder="Ej. Avena cocida" />
+            @if (foodForm.controls.name.touched && foodForm.controls.name.invalid) {
+              <span class="field__error">Escribe un nombre para el alimento.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Estado</span>
+            <select class="input" formControlName="stateTag">
+              @for (tag of stateTags; track tag) {
+                <option [value]="tag">{{ tag }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="field">
+            <span class="field__label">Base nutricional</span>
+            <select class="input" formControlName="basis">
+              <option value="" disabled>Selecciona una base</option>
+              @for (basis of bases; track basis) {
+                <option [value]="basis">{{ basisLabel[basis] }}</option>
+              }
+            </select>
+            @if (foodForm.controls.basis.touched && foodForm.controls.basis.invalid) {
+              <span class="field__error">La base debe ser explícita.</span>
+            }
+          </label>
+
+          <label class="field field--wide">
+            <span class="field__label">Marca (opcional)</span>
+            <input class="input" type="text" formControlName="brand" placeholder="Ej. 3B" />
+          </label>
+        </div>
+
+        <h3 class="subtitle">Macros por 100</h3>
+        <div class="grid-2">
+          <label class="field">
+            <span class="field__label">Kcal</span>
+            <input class="input" type="number" step="0.1" min="0" formControlName="kcalPer100g" />
+            @if (foodForm.controls.kcalPer100g.invalid) {
+              <span class="field__error">Valor inválido.</span>
+            }
+          </label>
+          <label class="field">
+            <span class="field__label">Proteína (g)</span>
+            <input class="input" type="number" step="0.1" min="0" formControlName="proteinPer100g" />
+            @if (foodForm.controls.proteinPer100g.invalid) {
+              <span class="field__error">Valor inválido.</span>
+            }
+          </label>
+          <label class="field">
+            <span class="field__label">Carbos (g)</span>
+            <input class="input" type="number" step="0.1" min="0" formControlName="carbsPer100g" />
+            @if (foodForm.controls.carbsPer100g.invalid) {
+              <span class="field__error">Valor inválido.</span>
+            }
+          </label>
+          <label class="field">
+            <span class="field__label">Grasas (g)</span>
+            <input class="input" type="number" step="0.1" min="0" formControlName="fatPer100g" />
+            @if (foodForm.controls.fatPer100g.invalid) {
+              <span class="field__error">Valor inválido.</span>
+            }
+          </label>
+        </div>
+
+        <label class="field">
+          <span class="field__label">Gramos rápidos (opcional)</span>
+          <input
+            class="input"
+            type="text"
+            formControlName="quickGrams"
+            placeholder="Ej. 30, 50, 100"
+          />
+          <span class="tiny muted">Separalos con comas.</span>
+        </label>
+
+        <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+          {{ editingFoodId() === null ? 'Crear alimento' : 'Guardar cambios' }}
+        </button>
+      </form>
+    </section>
+  }
+
+  @if (selectedFood(); as food) {
+    <section class="card" aria-labelledby="units-title">
+      <div class="card__head">
+        <h2 class="card__title" id="units-title">Unidades de {{ food.name }}</h2>
+        <span class="card__hint">{{ units().length }} unidades</span>
+      </div>
+
+      <div class="unit-list">
+        @for (unit of units(); track unit.id) {
+          <div class="unit-row" [class.unit-row--warn]="isAmbiguous(unit)">
+            <span class="unit-row__label">
+              {{ unit.label }}
+              @if (unit.isDefault) {
+                <span class="pill">Predeterminada</span>
+              }
+            </span>
+            @if (isAmbiguous(unit)) {
+              <span class="pill pill--warn" role="status">{{ ambiguousUnitWarning }}</span>
+            } @else {
+              <span class="tiny muted num">{{ unit.gramsEquivalent }} g</span>
+            }
+          </div>
+        } @empty {
+          <p class="tiny muted">Este alimento todavía no tiene unidades.</p>
+        }
+      </div>
+
+      @if (food.scope === 'CUSTOM') {
+      <form [formGroup]="unitForm" (ngSubmit)="addUnit()" novalidate>
+        <h3 class="subtitle">Agregar unidad</h3>
+        <div class="grid-2">
+          <label class="field">
+            <span class="field__label">Etiqueta</span>
+            <input class="input" type="text" formControlName="label" placeholder="Ej. taza" />
+            @if (unitForm.controls.label.touched && unitForm.controls.label.invalid) {
+              <span class="field__error">Escribe una etiqueta.</span>
+            }
+          </label>
+          <label class="field">
+            <span class="field__label">Equivalencia (g)</span>
+            <input class="input" type="number" step="0.01" min="0" formControlName="gramsEquivalent" />
+          </label>
+        </div>
+        <label class="check">
+          <input type="checkbox" formControlName="isDefault" />
+          <span>Usar como unidad predeterminada</span>
+        </label>
+        @if (unitForm.controls.gramsEquivalent.value === null) {
+          <p class="alert" role="status">{{ ambiguousUnitWarning }}</p>
+        }
+        <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+          Agregar unidad
+        </button>
+      </form>
+      } @else {
+        <p class="tiny muted">Los alimentos del sistema son de solo lectura.</p>
+      }
+    </section>
+  }
+</main>

@@ -1,0 +1,248 @@
+<main class="app-shell">
+  <header class="page-head">
+    <div>
+      <h1 class="page-head__title">Recetas</h1>
+      <p class="page-head__sub">Armá recetas con tus alimentos</p>
+    </div>
+    @if (busy()) {
+      <span class="pill">Guardando…</span>
+    }
+  </header>
+
+  @if (error()) {
+    <p class="alert" role="alert">{{ error() }}</p>
+  }
+
+  <section class="card" aria-labelledby="recipes-list-title">
+    <div class="card__head">
+      <h2 class="card__title" id="recipes-list-title">Mis recetas</h2>
+      <span class="card__hint num">{{ recipes().length }} guardadas</span>
+    </div>
+
+    @if (loading()) {
+      <p class="empty">Cargando tus recetas…</p>
+    } @else {
+      <div class="recipe-list">
+        @for (recipe of recipes(); track recipe.id) {
+          <article class="recipe-item">
+            <div class="recipe-item__head">
+              <span class="strong">{{ recipe.title }}</span>
+              <span
+                class="pill"
+                [class.pill--ok]="recipe.status === 'ACTIVE'"
+                >{{ recipe.status === 'ACTIVE' ? 'Activa' : 'Archivada' }}</span
+              >
+            </div>
+            @if (recipe.description) {
+              <p class="tiny muted">{{ recipe.description }}</p>
+            }
+            <p class="tiny muted num">
+              {{ recipe.portions ?? '—' }} porciones · peso final {{ recipe.finalWeightG }} g
+            </p>
+            <div class="row">
+              <button class="btn btn--ghost btn--small" type="button" (click)="edit(recipe)">
+                Editar
+              </button>
+              <button
+                class="btn btn--quiet btn--small btn--danger"
+                type="button"
+                (click)="archiveRecipe(recipe.id)"
+                [disabled]="busy()"
+              >
+                Archivar
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <p class="empty">Todavía no tenés recetas guardadas.</p>
+        }
+      </div>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="builder-title">
+    <div class="card__head">
+      <h2 class="card__title" id="builder-title">
+        {{ editingRecipeId() === null ? 'Nueva receta' : 'Editar receta' }}
+      </h2>
+      @if (editingRecipeId() !== null) {
+        <button class="btn btn--quiet btn--small" type="button" (click)="newRecipe()">
+          Cancelar edición
+        </button>
+      }
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <label class="field">
+        <span class="field__label">Título</span>
+        <input class="input" type="text" formControlName="title" placeholder="Ej. Pollo al horno" />
+        @if (form.controls.title.touched && form.controls.title.invalid) {
+          <span class="field__error">Escribe un título de hasta 160 caracteres.</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field__label">Descripción (opcional)</span>
+        <textarea class="input" rows="2" formControlName="description"></textarea>
+      </label>
+
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Porciones</span>
+          <input class="input" type="number" step="1" min="1" formControlName="portions" />
+          @if (form.controls.portions.touched && form.controls.portions.invalid) {
+            <span class="field__error">Las porciones deben ser al menos 1.</span>
+          }
+        </label>
+        <label class="field">
+          <span class="field__label">Peso final (g, opcional)</span>
+          <input
+            class="input"
+            type="number"
+            step="0.01"
+            min="0.01"
+            formControlName="finalWeightG"
+          />
+          @if (form.controls.finalWeightG.touched && form.controls.finalWeightG.invalid) {
+            <span class="field__error">El peso final debe ser mayor que 0.</span>
+          }
+        </label>
+      </div>
+      <p class="tiny muted">
+        El peso final puede diferir del peso total de los ingredientes por merma o hidratación.
+      </p>
+
+      <h3 class="subtitle">Ingredientes</h3>
+      <div formArrayName="items" class="ingredient-list">
+        @for (item of items.controls; track $index) {
+          <div class="ingredient" [formGroupName]="$index">
+            <div class="ingredient__head">
+              <span class="tiny muted strong">Ingrediente {{ $index + 1 }}</span>
+              <button
+                class="btn btn--quiet btn--small btn--danger"
+                type="button"
+                (click)="removeIngredient($index)"
+                aria-label="Quitar ingrediente"
+              >
+                Quitar
+              </button>
+            </div>
+
+            <label class="field">
+              <span class="field__label">Alimento</span>
+              <select
+                class="input"
+                formControlName="foodItemId"
+                (change)="onFoodChange($index)"
+              >
+                <option [ngValue]="null" disabled>Selecciona un alimento</option>
+                @for (food of foods(); track food.id) {
+                  <option [ngValue]="food.id">{{ food.name }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="grid-2">
+              <label class="field">
+                <span class="field__label">Unidad</span>
+                <select class="input" formControlName="foodUnitId">
+                  <option [ngValue]="null" disabled>Selecciona una unidad</option>
+                  @for (unit of unitsFor(item.controls.foodItemId.value); track unit.id) {
+                    <option [ngValue]="unit.id">{{ unit.label }} ({{ unit.gramsEquivalent }} g)</option>
+                  }
+                </select>
+              </label>
+              <label class="field">
+                <span class="field__label">Cantidad</span>
+                <input
+                  class="input"
+                  type="number"
+                  step="0.001"
+                  min="0.001"
+                  formControlName="quantity"
+                />
+                @if (
+                  item.controls.quantity.touched &&
+                  (item.controls.quantity.hasError('required') ||
+                    item.controls.quantity.hasError('min') ||
+                    item.controls.quantity.hasError('maxThreeDecimals'))
+                ) {
+                  <span class="field__error">Usa un número mayor que 0 con hasta 3 decimales.</span>
+                }
+              </label>
+            </div>
+
+            @if (item.controls.foodUnitId.touched && item.controls.foodUnitId.invalid) {
+              <span class="field__error">Elegí una unidad con equivalencia en gramos.</span>
+            }
+          </div>
+        } @empty {
+          <p class="tiny muted">Sumá al menos un ingrediente.</p>
+        }
+      </div>
+
+      <button class="btn btn--ghost btn--block" type="button" (click)="addIngredient()">
+        Agregar ingrediente
+      </button>
+
+      <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+        {{ editingRecipeId() === null ? 'Crear receta' : 'Guardar cambios' }}
+      </button>
+    </form>
+  </section>
+
+  @if (selected(); as result) {
+    <section class="card" aria-labelledby="result-title">
+      <div class="card__head">
+        <h2 class="card__title" id="result-title">{{ result.title }}</h2>
+        <span class="card__hint">calculado por el servidor</span>
+      </div>
+
+      <p class="tiny muted num">
+        {{ result.portions ?? '—' }} porciones · peso total {{ result.totalWeightG }} g · peso final
+        {{ result.finalWeightG }} g
+      </p>
+
+      <div class="results-grid">
+        <div class="result-block">
+          <h3 class="subtitle">Totales</h3>
+          <p class="tiny muted num">{{ result.totals.kcal }} kcal</p>
+          <p class="tiny muted num">
+            P {{ result.totals.proteinG }} · C {{ result.totals.carbsG }} · G
+            {{ result.totals.fatG }}
+          </p>
+        </div>
+        <div class="result-block">
+          <h3 class="subtitle">Por porción</h3>
+          <p class="tiny muted num">{{ result.perPortion.kcal }} kcal</p>
+          <p class="tiny muted num">
+            P {{ result.perPortion.proteinG }} · C {{ result.perPortion.carbsG }} · G
+            {{ result.perPortion.fatG }}
+          </p>
+        </div>
+        <div class="result-block">
+          <h3 class="subtitle">Por 100 g final</h3>
+          <p class="tiny muted num">{{ result.per100gFinal.kcal }} kcal</p>
+          <p class="tiny muted num">
+            P {{ result.per100gFinal.proteinG }} · C {{ result.per100gFinal.carbsG }} · G
+            {{ result.per100gFinal.fatG }}
+          </p>
+        </div>
+      </div>
+
+      <h3 class="subtitle">Ingredientes</h3>
+      <div class="ingredient-list">
+        @for (item of result.items; track item.id) {
+          <div class="unit-row">
+            <span class="unit-row__label">{{ item.foodName }}</span>
+            <span class="tiny muted num">
+              {{ item.quantity }} × {{ item.unitLabel }} · {{ item.gramsEquivalent }} g
+            </span>
+          </div>
+        } @empty {
+          <p class="tiny muted">Sin ingredientes.</p>
+        }
+      </div>
+    </section>
+  }
+</main>

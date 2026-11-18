@@ -198,15 +198,27 @@ export interface RecipeSummary {
   per100gFinal: MacroBreakdown;
 }
 
-export interface CreateFoodItem {
+/**
+ * Mirrors backend `CreateFoodItemRequest`. The trailing fields are optional
+ * because the backend does not mark them `@NotNull` (it defaults `basis` to
+ * PER_100_G and tolerates legacy clients that omit them).
+ */
+export interface CreateFoodItemRequest {
   name: string;
+  /** Spanish state-tag label ("Cocido", "Crudo", ...), serialized via @JsonValue. */
   stateTag: string;
   kcalPer100g: number;
   proteinPer100g: number;
   carbsPer100g: number;
   fatPer100g: number;
   quickGrams?: number[];
+  basis?: NutritionalBasis | null;
+  brand?: string | null;
+  units?: CreateFoodUnitRequest[] | null;
 }
+
+/** @deprecated Backward-compatible alias for {@link CreateFoodItemRequest}. */
+export type CreateFoodItem = CreateFoodItemRequest;
 
 export interface QuickPlate {
   id: number;
@@ -418,3 +430,215 @@ export const NUTRITION_MODALITIES: readonly NutritionModality[] = [
   'RECOMPOSITION', 'FAT_LOSS', 'BULKING', 'MAINTENANCE',
 ];
 export const METABOLIC_EQUATIONS: readonly MetabolicEquation[] = ['MIFFLIN_ST_JEOR', 'HARRIS_BENEDICT'];
+
+// ---------------------------------------------------------------------------
+// FE-3 catalog / recipes / body measurements / evaluations
+// Shapes mirror the backend DTO records field-for-field. Nullable fields that
+// carry @JsonInclude(ALWAYS) on the backend are required-but-nullable here.
+// ---------------------------------------------------------------------------
+
+/** Mirrors backend `NutritionalBasis`. `FoodBasis` is the FE-1 equivalent. */
+export type NutritionalBasis = 'PER_100_G' | 'PER_100_ML';
+export const NUTRITIONAL_BASES: readonly NutritionalBasis[] = ['PER_100_G', 'PER_100_ML'];
+export const NUTRITIONAL_BASIS_LABELS: Record<NutritionalBasis, string> = {
+  PER_100_G: 'Por 100 g',
+  PER_100_ML: 'Por 100 ml',
+};
+
+/** Mirrors backend `FoodItemResponse` (@JsonInclude(ALWAYS), so `brand` is present). */
+export interface FoodItemResponse {
+  id: number;
+  userId: number | null;
+  name: string;
+  stateTag: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  quickGrams: number[];
+  createdAt: string;
+  scope: FoodScope;
+  basis: NutritionalBasis;
+  brand: string | null;
+  units: FoodUnitResponse[];
+}
+
+/** Mirrors backend `CreateFoodUnitRequest`. There is no `AddFoodUnitRequest`. */
+export interface CreateFoodUnitRequest {
+  label: string;
+  gramsEquivalent: number | null;
+  isDefault: boolean | null;
+}
+
+/** @deprecated Backward-compatible alias for {@link CreateFoodUnitRequest}. */
+export type AddFoodUnitRequest = CreateFoodUnitRequest;
+
+/** Mirrors backend `FoodUnitResponse` (@JsonInclude(ALWAYS)). */
+export interface FoodUnitResponse {
+  id: number;
+  foodItemId: number;
+  label: string;
+  gramsEquivalent: number | null;
+  isDefault: boolean;
+}
+
+/** Mirrors backend `RecipeResponse` — identical to the FE-2 `RecipeSummary`. */
+export type RecipeResponse = RecipeSummary;
+
+/** Frozen nutritional values captured when an ingredient is added (IngredientSnapshot). */
+export interface IngredientSnapshot {
+  foodName: string;
+  unitLabel: string;
+  basis: NutritionalBasis;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+/** Mirrors backend `RecipeItemResponse`. */
+export interface RecipeItemResponse {
+  id: number;
+  foodItemId: number;
+  foodName: string;
+  foodUnitId: number;
+  unitLabel: string;
+  basis: NutritionalBasis;
+  quantity: number;
+  gramsEquivalent: number;
+  nutritionalSnapshot: IngredientSnapshot;
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+/** Mirrors backend `RecipeDetailResponse` (list fields + items + perGramFinal). */
+export interface RecipeDetailResponse extends RecipeSummary {
+  items: RecipeItemResponse[];
+  perGramFinal: MacroBreakdown;
+}
+
+/** @deprecated Backward-compatible alias for {@link RecipeDetailResponse}. */
+export type RecipeDetail = RecipeDetailResponse;
+
+/** Mirrors backend `CreateRecipeItemRequest`. There is no `RecipeItemInput`. */
+export interface CreateRecipeItemRequest {
+  foodItemId: number;
+  foodUnitId: number;
+  quantity: number;
+}
+
+/** @deprecated Backward-compatible alias for {@link CreateRecipeItemRequest}. */
+export type RecipeItemInput = CreateRecipeItemRequest;
+
+/** Mirrors backend `CreateRecipeRequest`. */
+export interface CreateRecipeRequest {
+  title: string;
+  description: string | null;
+  portions: number;
+  finalWeightG: number | null;
+  items: CreateRecipeItemRequest[];
+}
+
+/** Mirrors backend `UpdateRecipeRequest` (full replacement of an ACTIVE recipe). */
+export interface UpdateRecipeRequest {
+  title: string;
+  description: string | null;
+  portions: number;
+  finalWeightG: number | null;
+  items: CreateRecipeItemRequest[];
+}
+
+/** Origin of a body measurement, mirrored from `MeasurementSource`. */
+export type MeasurementSource = 'MANUAL' | 'MIGRATED' | 'DEVICE';
+export const MEASUREMENT_SOURCES: readonly MeasurementSource[] = ['MANUAL', 'MIGRATED', 'DEVICE'];
+export const MEASUREMENT_SOURCE_LABELS: Record<MeasurementSource, string> = {
+  MANUAL: 'Manual',
+  MIGRATED: 'Migrado',
+  DEVICE: 'Dispositivo',
+};
+
+/** Mirrors backend `BodyMeasurementResponse`. */
+export interface BodyMeasurementResponse {
+  id: number;
+  measuredOn: string;
+  weightKg: number;
+  waistCm: number | null;
+  hipCm: number | null;
+  bodyFatPct: number | null;
+  note: string | null;
+  source: MeasurementSource;
+  createdAt: string;
+}
+
+/** @deprecated Short alias for {@link BodyMeasurementResponse}. */
+export type BodyMeasurement = BodyMeasurementResponse;
+
+/** Mirrors backend `RecordBodyMeasurementRequest`. */
+export interface RecordBodyMeasurementRequest {
+  /** Defaults to today (America/Mexico_City) when omitted or null. */
+  measuredOn?: string | null;
+  weightKg: number;
+  waistCm?: number | null;
+  hipCm?: number | null;
+  bodyFatPct?: number | null;
+  note?: string | null;
+  /** Defaults to MANUAL when omitted. */
+  source?: MeasurementSource;
+}
+
+/** Outcome of a fortnightly evaluation, mirrored from `EvaluationStatus`. */
+export type EvaluationStatus = 'MAINTAIN' | 'REVIEW' | 'PROPOSE_ADJUSTMENT' | 'INSUFFICIENT_DATA';
+export const EVALUATION_STATUSES: readonly EvaluationStatus[] = [
+  'MAINTAIN', 'REVIEW', 'PROPOSE_ADJUSTMENT', 'INSUFFICIENT_DATA',
+];
+export const EVALUATION_STATUS_LABELS: Record<EvaluationStatus, string> = {
+  MAINTAIN: 'Mantener',
+  REVIEW: 'Revisar',
+  PROPOSE_ADJUSTMENT: 'Proponer ajuste',
+  INSUFFICIENT_DATA: 'Datos insuficientes',
+};
+
+/** User response to an evaluation, mirrored from `EvaluationDecision`. */
+export type EvaluationDecision = 'PENDING' | 'ACCEPTED' | 'REJECTED';
+export const EVALUATION_DECISIONS: readonly EvaluationDecision[] = ['PENDING', 'ACCEPTED', 'REJECTED'];
+export const EVALUATION_DECISION_LABELS: Record<EvaluationDecision, string> = {
+  PENDING: 'Pendiente',
+  ACCEPTED: 'Aceptada',
+  REJECTED: 'Rechazada',
+};
+
+/** Mirrors backend `EvaluationResponse` (@JsonInclude(ALWAYS) on nullable metrics). */
+export interface EvaluationResponse {
+  id: number;
+  userId: number;
+  planId: number;
+  evaluatedOn: string;
+  periodStart: string;
+  periodEnd: string;
+  evaluationStatus: EvaluationStatus;
+  weightStartAvg: number | null;
+  weightEndAvg: number | null;
+  weightChangePct: number | null;
+  adherencePct: number | null;
+  recommendation: string | null;
+  decision: EvaluationDecision;
+  decidedAt: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+/** @deprecated Short alias for {@link EvaluationResponse}. */
+export type Evaluation = EvaluationResponse;
+
+/** Mirrors backend `RunEvaluationRequest` (optional window end date). */
+export interface RunEvaluationRequest {
+  evaluatedOn?: string | null;
+}
+
+/** Mirrors backend `DecideEvaluationRequest`. */
+export interface DecideEvaluationRequest {
+  decision: EvaluationDecision;
+  note?: string | null;
+}

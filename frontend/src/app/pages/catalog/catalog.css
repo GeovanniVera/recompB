@@ -1,0 +1,129 @@
+:host {
+  display: block;
+}
+
+/* Local vocabulary (these helpers are not global). */
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.field__error {
+  color: var(--accent-alert-ink);
+  font-size: 0.78rem;
+}
+
+.btn--small {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.btn--danger {
+  color: var(--accent-alert-ink);
+}
+
+.subtitle {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.filters .is-active {
+  border-color: var(--accent-primary);
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+
+.food-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.food-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.7rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-alt);
+}
+
+.food-item.is-selected {
+  border-color: var(--accent-primary);
+  box-shadow: inset 0 0 0 1px var(--accent-primary);
+}
+
+.food-item__main {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.unit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.unit-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+.unit-list {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.unit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-alt);
+}
+
+.unit-row--warn {
+  border-color: var(--accent-alert-border);
+  background: var(--accent-alert-soft);
+}
+
+.unit-row__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}

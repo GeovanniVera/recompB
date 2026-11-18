@@ -1,7 +1,15 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CreateFoodItem, FoodItem, QuickPlate, RecipeSummary } from './api.models';
+import {
+  CreateFoodItem,
+  CreateFoodItemRequest,
+  CreateFoodUnitRequest,
+  FoodItem,
+  FoodUnit,
+  QuickPlate,
+  RecipeSummary,
+} from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
@@ -14,6 +22,22 @@ export class CatalogApi {
 
   createFood(body: CreateFoodItem): Observable<FoodItem> {
     return this.http.post<FoodItem>('/api/foods', body);
+  }
+
+  updateFood(id: number, payload: CreateFoodItemRequest): Observable<FoodItem> {
+    return this.http.put<FoodItem>(`/api/foods/${id}`, payload);
+  }
+
+  deleteFood(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/foods/${id}`);
+  }
+
+  getFoodUnits(foodId: number): Observable<FoodUnit[]> {
+    return this.http.get<FoodUnit[]>(`/api/foods/${foodId}/units`);
+  }
+
+  addFoodUnit(foodId: number, payload: CreateFoodUnitRequest): Observable<FoodUnit> {
+    return this.http.post<FoodUnit>(`/api/foods/${foodId}/units`, payload);
   }
 
   quickPlates(): Observable<QuickPlate[]> {
