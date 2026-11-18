@@ -150,6 +150,9 @@ public class MealEntry {
         if (this.updatedAt == null) {
             this.updatedAt = this.createdAt;
         }
+        if (this.loggedAt == null) {
+            this.loggedAt = LocalTime.NOON;
+        }
     }
 
     @PreUpdate

@@ -39,6 +39,24 @@ app:
     allowed-origins: ${APP_CORS_ORIGINS:http://localhost:8080,http://127.0.0.1:8080,http://localhost:4200,http://127.0.0.1:4200}
   time:
     zone: ${APP_TIMEZONE:America/Mexico_City}
+  evaluation:
+    period-days: 14
+    min-weight-measurements: 2
+    min-logged-days: 7
+    min-adherence-pct: 80.0
+    weight-bands:
+      FAT_LOSS:
+        min-pct: -3.0
+        max-pct: -0.5
+      BULKING:
+        min-pct: 0.25
+        max-pct: 1.5
+      RECOMPOSITION:
+        min-pct: -1.5
+        max-pct: 0.5
+      MAINTENANCE:
+        min-pct: -1.0
+        max-pct: 1.0
   metabolic:
     # Provisional factors until the plan versioning lands. Override per environment.
     activity-factors:
