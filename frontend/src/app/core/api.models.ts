@@ -14,24 +14,98 @@ export interface Targets {
   waterGymMl: number;
 }
 
-export interface Macros {
+export interface MacroTotals {
   kcal: number;
   protein: number;
   carbs: number;
   fat: number;
 }
 
+/** @deprecated Use {@link MacroTotals} instead. */
+export type Macros = MacroTotals;
+
+/** Meal buckets mirrored from the backend MealType enum. */
+export type MealType =
+  | 'BREAKFAST'
+  | 'LUNCH'
+  | 'DINNER'
+  | 'SNACK'
+  | 'PRE_WORKOUT'
+  | 'POST_WORKOUT'
+  | 'UNCLASSIFIED';
+
+export const MEAL_TYPES: readonly MealType[] = [
+  'BREAKFAST', 'LUNCH', 'DINNER', 'SNACK', 'PRE_WORKOUT', 'POST_WORKOUT', 'UNCLASSIFIED',
+];
+
+export const MEAL_TYPE_LABELS: Record<MealType, string> = {
+  BREAKFAST: 'Desayuno',
+  LUNCH: 'Almuerzo',
+  DINNER: 'Cena',
+  SNACK: 'Snack',
+  PRE_WORKOUT: 'Pre entrenamiento',
+  POST_WORKOUT: 'Post entrenamiento',
+  UNCLASSIFIED: 'Sin clasificar',
+};
+
+/** Origin of a meal entry, mirrored from EntrySourceType. */
+export type EntrySourceType = 'FOOD' | 'RECIPE' | 'OFF_PLAN' | 'QUICK_PLATE' | 'LEGACY';
+
+export const ENTRY_SOURCE_TYPES: readonly EntrySourceType[] = [
+  'FOOD', 'RECIPE', 'OFF_PLAN', 'QUICK_PLATE', 'LEGACY',
+];
+
+export const ENTRY_SOURCE_TYPE_LABELS: Record<EntrySourceType, string> = {
+  FOOD: 'Alimento',
+  RECIPE: 'Receta',
+  OFF_PLAN: 'Fuera de plan',
+  QUICK_PLATE: 'Plato rápido',
+  LEGACY: 'Legacy',
+};
+
+export type FoodBasis = 'PER_100_G' | 'PER_100_ML';
+export const FOOD_BASES: readonly FoodBasis[] = ['PER_100_G', 'PER_100_ML'];
+export const FOOD_BASIS_LABELS: Record<FoodBasis, string> = {
+  PER_100_G: 'Por 100 g',
+  PER_100_ML: 'Por 100 ml',
+};
+
+export type FoodScope = 'SYSTEM' | 'CUSTOM';
+export const FOOD_SCOPES: readonly FoodScope[] = ['SYSTEM', 'CUSTOM'];
+export const FOOD_SCOPE_LABELS: Record<FoodScope, string> = {
+  SYSTEM: 'Sistema',
+  CUSTOM: 'Personalizado',
+};
+
+export type RecipeStatus = 'ACTIVE' | 'ARCHIVED';
+export const RECIPE_STATUSES: readonly RecipeStatus[] = ['ACTIVE', 'ARCHIVED'];
+export const RECIPE_STATUS_LABELS: Record<RecipeStatus, string> = {
+  ACTIVE: 'Activa',
+  ARCHIVED: 'Archivada',
+};
+
+/** A logged meal entry, mirrored field-for-field from the backend response. */
 export interface MealEntry {
   id: number;
   entryName: string;
   foodItemId: number | null;
+  recipeId: number | null;
   grams: number | null;
   kcal: number;
   protein: number;
   carbs: number;
   fat: number;
   isOffPlan: boolean;
+  /** Legacy field still returned by the backend; prefer `loggedAt`. */
   loggedTime: string | null;
+  mealType: MealType;
+  sourceType: EntrySourceType;
+  quantity: number | null;
+  unitId: number | null;
+  unitLabel: string | null;
+  gramsEquivalent: number | null;
+  loggedAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface DailySummary {
@@ -39,13 +113,25 @@ export interface DailySummary {
   isGymDay: boolean;
   waterMl: number;
   waterTargetMl: number;
-  targets: Targets;
-  consumed: Macros;
-  remaining: Macros;
+  /** Null when the date has no recorded plan (historical dates). */
+  targets: Targets | null;
+  consumed: MacroTotals;
+  remaining: MacroTotals | null;
   missingToTmb: number;
   inGreenMargin: boolean;
   cleanEatingPct: number;
   entries: MealEntry[];
+  planVersion: number | null;
+  hasPlan: boolean;
+}
+
+/** A unit of measure available for a food item (e.g. "taza", "pieza"). */
+export interface FoodUnit {
+  id: number;
+  foodItemId: number;
+  label: string;
+  gramsEquivalent: number | null;
+  isDefault: boolean;
 }
 
 export interface FoodItem {
@@ -59,6 +145,57 @@ export interface FoodItem {
   fatPer100g: number;
   quickGrams: number[];
   createdAt: string;
+  scope: FoodScope;
+  basis: FoodBasis;
+  brand?: string | null;
+  units: FoodUnit[];
+}
+
+export interface CreateMealEntryRequest {
+  sourceType: EntrySourceType;
+  foodItemId?: number;
+  unitId?: number;
+  quantity?: number;
+  recipeId?: number;
+  portionCount?: number;
+  consumedGrams?: number;
+  entryName?: string;
+  kcal?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  mealType?: MealType;
+  loggedAt?: string;
+}
+
+export interface UpdateMealEntryRequest {
+  mealType?: MealType;
+  loggedAt?: string;
+  quantity?: number;
+}
+
+/** Macro figures as returned inside recipe responses (note the `G` suffix). */
+export interface MacroBreakdown {
+  kcal: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+}
+
+/** Mirrors the backend RecipeResponse returned by GET /api/recipes. */
+export interface RecipeSummary {
+  id: number;
+  title: string;
+  description: string | null;
+  portions: number | null;
+  totalWeightG: number;
+  finalWeightG: number;
+  status: RecipeStatus;
+  createdAt: string;
+  updatedAt: string;
+  totals: MacroBreakdown;
+  perPortion: MacroBreakdown;
+  per100gFinal: MacroBreakdown;
 }
 
 export interface CreateFoodItem {

@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { CreateFoodItem, FoodItem, QuickPlate } from './api.models';
+import { CreateFoodItem, FoodItem, QuickPlate, RecipeSummary } from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogApi {
@@ -18,5 +18,9 @@ export class CatalogApi {
 
   quickPlates(): Observable<QuickPlate[]> {
     return this.http.get<QuickPlate[]>('/api/quick-plates');
+  }
+
+  getRecipes(): Observable<RecipeSummary[]> {
+    return this.http.get<RecipeSummary[]>('/api/recipes');
   }
 }

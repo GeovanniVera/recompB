@@ -2,12 +2,25 @@
   <header class="page-head">
     <div>
       <h1 class="page-head__title">Hoy</h1>
-      <p class="page-head__sub">{{ dateLabel }}</p>
+      <p class="page-head__sub">{{ dateLabel() }}</p>
     </div>
     <button class="btn btn--quiet" type="button" (click)="loadDay()" [disabled]="loading()">
       Actualizar
     </button>
   </header>
+
+  <div class="card card--tight date-card">
+    <div class="field">
+      <label class="field__label" for="day-date">Fecha</label>
+      <input
+        id="day-date"
+        class="input"
+        type="date"
+        [value]="date()"
+        (change)="onDateChange($event)"
+      />
+    </div>
+  </div>
 
   @if (error()) {
     <p class="alert" role="alert">{{ error() }}</p>
@@ -18,93 +31,105 @@
   }
 
   @if (summary(); as s) {
-    <section class="card">
-      <div class="card__head">
-        <h2 class="card__title">Calorías</h2>
-        <span class="pill" [class.pill--ok]="s.inGreenMargin" [class.pill--warn]="!s.inGreenMargin">
-          {{ s.inGreenMargin ? 'Margen verde' : 'Fuera del margen' }}
-        </span>
-      </div>
-
-      <div class="kcal">
-        <span class="kcal__value num">{{ s.consumed.kcal }}</span>
-        <span class="kcal__target num">/ {{ s.targets.targetKcal }} kcal</span>
-      </div>
-
-      @if (kcalBar(); as bar) {
-        <div
-          class="track"
-          role="img"
-          [attr.aria-label]="
-            'Consumidas ' + s.consumed.kcal + ' de ' + s.targets.targetKcal + ' kcal'
-          "
-        >
-          <div class="track__band" [style.left.%]="bar.bandLeft" [style.width.%]="bar.bandWidth"></div>
-          <div class="track__fill" [style.width.%]="bar.fill"></div>
-          <div class="track__mark" [style.left.%]="bar.tmb" title="Piso vital (TMB)"></div>
-        </div>
-        <div class="legend tiny">
-          <span><i class="dot dot--amber"></i> Piso vital {{ s.targets.tmb }} kcal</span>
-          <span><i class="dot dot--band"></i> Margen verde {{ s.targets.minGreenKcal }}–{{ s.targets.maxGreenKcal }}</span>
-        </div>
+    <div class="plan-row">
+      @if (s.hasPlan) {
+        <span class="pill pill--ok">Con plan</span>
+        @if (s.planVersion != null) {
+          <span class="pill">Plan v{{ s.planVersion }} · Objetivos vigentes</span>
+        }
+      } @else {
+        <span class="pill">Sin plan</span>
+        <p class="alert alert--info">Objetivos históricos no registrados para esta fecha</p>
       }
+    </div>
 
-      @if (s.missingToTmb > 0) {
-        <p class="alert">
-          Te faltan {{ s.missingToTmb }} kcal para tu piso vital (TMB). Come algo con proteína para
-          cuidar el músculo.
-        </p>
-      }
-
-      <div class="row row--between small">
-        <span class="muted">Comida limpia</span>
-        <span class="strong num">{{ s.cleanEatingPct }}%</span>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="card__head">
-        <h2 class="card__title">Macros</h2>
-        <span class="card__hint">mín. proteína {{ s.targets.minGreenProtein }} g</span>
-      </div>
-
-      @if (macroBars(); as m) {
-        <div class="macro">
-          <div class="row row--between tiny">
-            <span>Proteína</span>
-            <span class="num">{{ m.protein.value }} / {{ m.protein.target }} g</span>
-          </div>
-          <div class="track track--thin">
-            <div class="track__fill" [style.width.%]="m.protein.percent"></div>
-            @if (m.protein.minGreenPercent !== null) {
-              <div class="track__mark" [style.left.%]="m.protein.minGreenPercent"></div>
-            }
-          </div>
+    @if (s.targets; as t) {
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">Calorías</h2>
+          <span class="pill" [class.pill--ok]="s.inGreenMargin" [class.pill--warn]="!s.inGreenMargin">
+            {{ s.inGreenMargin ? 'Margen verde' : 'Fuera del margen' }}
+          </span>
         </div>
 
-        <div class="macro">
-          <div class="row row--between tiny">
-            <span>Carbohidratos</span>
-            <span class="num">{{ m.carbs.value }} / {{ m.carbs.target }} g</span>
-          </div>
-          <div class="track track--thin">
-            <div class="track__fill" [style.width.%]="m.carbs.percent"></div>
-            <div class="track__mark" [style.left.%]="m.carbs.targetPercent"></div>
-          </div>
+        <div class="kcal">
+          <span class="kcal__value num">{{ s.consumed.kcal }}</span>
+          <span class="kcal__target num">/ {{ t.targetKcal }} kcal</span>
         </div>
 
-        <div class="macro">
-          <div class="row row--between tiny">
-            <span>Grasas</span>
-            <span class="num">{{ m.fat.value }} / {{ m.fat.target }} g</span>
+        @if (kcalBar(); as bar) {
+          <div
+            class="track"
+            role="img"
+            [attr.aria-label]="'Consumidas ' + s.consumed.kcal + ' de ' + t.targetKcal + ' kcal'"
+          >
+            <div class="track__band" [style.left.%]="bar.bandLeft" [style.width.%]="bar.bandWidth"></div>
+            <div class="track__fill" [style.width.%]="bar.fill"></div>
+            <div class="track__mark" [style.left.%]="bar.tmb" title="Piso vital (TMB)"></div>
           </div>
-          <div class="track track--thin">
-            <div class="track__fill" [style.width.%]="m.fat.percent"></div>
-            <div class="track__mark" [style.left.%]="m.fat.targetPercent"></div>
+          <div class="legend tiny">
+            <span><i class="dot dot--amber"></i> Piso vital {{ t.tmb }} kcal</span>
+            <span><i class="dot dot--band"></i> Margen verde {{ t.minGreenKcal }}–{{ t.maxGreenKcal }}</span>
           </div>
+        }
+
+        @if (s.missingToTmb > 0) {
+          <p class="alert">
+            Te faltan {{ s.missingToTmb }} kcal para tu piso vital (TMB). Come algo con proteína para
+            cuidar el músculo.
+          </p>
+        }
+
+        <div class="row row--between small">
+          <span class="muted">Comida limpia</span>
+          <span class="strong num">{{ s.cleanEatingPct }}%</span>
         </div>
-      }
-    </section>
+      </section>
+
+      <section class="card">
+        <div class="card__head">
+          <h2 class="card__title">Macros</h2>
+          <span class="card__hint">mín. proteína {{ t.minGreenProtein }} g</span>
+        </div>
+
+        @if (macroBars(); as m) {
+          <div class="macro">
+            <div class="row row--between tiny">
+              <span>Proteína</span>
+              <span class="num">{{ m.protein.value }} / {{ m.protein.target }} g</span>
+            </div>
+            <div class="track track--thin">
+              <div class="track__fill" [style.width.%]="m.protein.percent"></div>
+              @if (m.protein.minGreenPercent !== null) {
+                <div class="track__mark" [style.left.%]="m.protein.minGreenPercent"></div>
+              }
+            </div>
+          </div>
+
+          <div class="macro">
+            <div class="row row--between tiny">
+              <span>Carbohidratos</span>
+              <span class="num">{{ m.carbs.value }} / {{ m.carbs.target }} g</span>
+            </div>
+            <div class="track track--thin">
+              <div class="track__fill" [style.width.%]="m.carbs.percent"></div>
+              <div class="track__mark" [style.left.%]="m.carbs.targetPercent"></div>
+            </div>
+          </div>
+
+          <div class="macro">
+            <div class="row row--between tiny">
+              <span>Grasas</span>
+              <span class="num">{{ m.fat.value }} / {{ m.fat.target }} g</span>
+            </div>
+            <div class="track track--thin">
+              <div class="track__fill" [style.width.%]="m.fat.percent"></div>
+              <div class="track__mark" [style.left.%]="m.fat.targetPercent"></div>
+            </div>
+          </div>
+        }
+      </section>
+    }
 
     <section class="card">
       <div class="card__head">
@@ -138,11 +163,8 @@
     </section>
 
     <div class="stack-2">
-      <button class="btn btn--primary btn--block" type="button" (click)="openFoodSheet()" [disabled]="busy()">
-        + Agregar comida de mi báscula
-      </button>
-      <button class="btn btn--ghost btn--block" type="button" (click)="openOffPlan()" [disabled]="busy()">
-        + Antojo
+      <button class="btn btn--primary btn--block" type="button" (click)="openEntrySheet()" [disabled]="busy()">
+        + Agregar registro
       </button>
     </div>
 
@@ -181,169 +203,323 @@
         <p class="empty">Aún no registras nada. Empieza con tu báscula.</p>
       }
 
-      @for (entry of s.entries; track trackEntry($index, entry)) {
-        <article class="entry" [class.entry--off]="entry.isOffPlan">
-          <div class="entry__main">
-            <p class="entry__name">{{ entry.entryName }}</p>
-            <p class="entry__meta tiny muted">
-              {{ entry.loggedTime }}
-              @if (entry.grams) {
-                · {{ entry.grams }} g
-              }
-              @if (entry.isOffPlan) {
-                · fuera de plan
-              }
-            </p>
+      @for (group of groupedEntries(); track group.mealType) {
+        <section class="meal-group">
+          <div class="meal-group__head">
+            <h3 class="meal-group__title">{{ group.label }}</h3>
+            <span class="tiny muted num meal-group__total">
+              {{ group.kcal }} kcal · P {{ group.protein }} · C {{ group.carbs }} · G {{ group.fat }}
+            </span>
           </div>
-          <div class="entry__numbers">
-            <span class="num strong">{{ entry.kcal }}</span>
-            <span class="tiny muted num">P {{ entry.protein }}</span>
-          </div>
-          <button
-            class="entry__delete"
-            type="button"
-            (click)="deleteEntry(entry)"
-            [attr.aria-label]="'Eliminar ' + entry.entryName"
-          >
-            ✕
-          </button>
-        </article>
+
+          @for (entry of group.entries; track trackEntry($index, entry)) {
+            <article class="entry" [class.entry--off]="entry.isOffPlan">
+              <div class="entry__main">
+                <p class="entry__name">{{ entry.entryName }}</p>
+                <p class="entry__meta tiny muted">
+                  @if (entry.loggedAt || entry.loggedTime) {
+                    {{ entry.loggedAt || entry.loggedTime }}
+                  }
+                  @if (entry.quantity != null) {
+                    · {{ entry.quantity }}
+                    @if (entry.unitLabel) {
+                      {{ entry.unitLabel }}
+                    }
+                  }
+                  @if (entry.isOffPlan) {
+                    <span class="badge badge--off">Fuera de plan</span>
+                  }
+                  @if (entry.sourceType === 'RECIPE') {
+                    <span class="badge badge--recipe">Receta</span>
+                  }
+                </p>
+              </div>
+              <div class="entry__numbers">
+                <span class="num strong">{{ entry.kcal }}</span>
+                <span class="tiny muted num">
+                  P {{ entry.protein }} · C {{ entry.carbs }} · G {{ entry.fat }}
+                </span>
+              </div>
+              <button
+                class="entry__edit"
+                type="button"
+                (click)="openEntrySheet(entry)"
+                [attr.aria-label]="'Editar ' + entry.entryName"
+              >
+                ✎
+              </button>
+              <button
+                class="entry__delete"
+                type="button"
+                (click)="deleteEntry(entry)"
+                [attr.aria-label]="'Eliminar ' + entry.entryName"
+              >
+                ✕
+              </button>
+            </article>
+          }
+        </section>
       }
     </section>
   }
 </main>
 
-<app-sheet [open]="sheet() === 'food'" title="Elegir alimento" (closed)="closeSheet()">
-  <input
-    class="input"
-    type="search"
-    placeholder="Buscar alimento…"
-    [value]="foodQuery()"
-    (input)="onQueryInput($event)"
-  />
-
-  <button class="btn btn--quiet" type="button" (click)="toggleNewFood()">
-    {{ showNewFood() ? 'Cancelar' : '+ Crear alimento nuevo' }}
-  </button>
-
-  @if (showNewFood()) {
-    <div class="card card--tight">
+<app-sheet
+  [open]="sheetOpen()"
+  [title]="editingEntry() ? 'Editar registro' : 'Agregar registro'"
+  (closed)="closeEntrySheet()"
+>
+  <form class="entry-form" [formGroup]="entryForm" (ngSubmit)="saveEntry()">
+    @if (editingEntry(); as entry) {
+      <p class="muted small">
+        Solo puedes cambiar la comida y la hora@if (editingHasUnit()) {, y la cantidad}.
+      </p>
+    } @else {
       <div class="field">
-        <span class="field__label">Nombre</span>
-        <input class="input" [value]="newFoodName()" (input)="newFoodName.set($any($event.target).value)" />
-      </div>
-      <div class="field">
-        <span class="field__label">Estado</span>
-        <select class="input" [value]="newFoodState()" (change)="setNewFoodState($any($event.target).value)">
-          @for (tag of stateTags; track tag) {
-            <option [value]="tag">{{ tag }}</option>
-          }
-        </select>
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <span class="field__label">kcal /100 g</span>
-          <input class="input" inputmode="decimal" [value]="newFoodKcal()" (input)="newFoodKcal.set($any($event.target).value)" />
+        <span class="field__label">Tipo de registro</span>
+        <div class="segmented">
+          <button
+            type="button"
+            class="btn grow"
+            [class.btn--primary]="entryForm.controls.sourceType.value === 'FOOD'"
+            (click)="setSourceType('FOOD')"
+          >
+            Alimento
+          </button>
+          <button
+            type="button"
+            class="btn grow"
+            [class.btn--primary]="entryForm.controls.sourceType.value === 'RECIPE'"
+            (click)="setSourceType('RECIPE')"
+          >
+            Receta
+          </button>
+          <button
+            type="button"
+            class="btn grow"
+            [class.btn--primary]="entryForm.controls.sourceType.value === 'OFF_PLAN'"
+            (click)="setSourceType('OFF_PLAN')"
+          >
+            Antojo
+          </button>
         </div>
-        <div class="field">
-          <span class="field__label">Proteína /100 g</span>
-          <input class="input" inputmode="decimal" [value]="newFoodProtein()" (input)="newFoodProtein.set($any($event.target).value)" />
-        </div>
-        <div class="field">
-          <span class="field__label">Carbos /100 g</span>
-          <input class="input" inputmode="decimal" [value]="newFoodCarbs()" (input)="newFoodCarbs.set($any($event.target).value)" />
-        </div>
-        <div class="field">
-          <span class="field__label">Grasa /100 g</span>
-          <input class="input" inputmode="decimal" [value]="newFoodFat()" (input)="newFoodFat.set($any($event.target).value)" />
-        </div>
-      </div>
-      <button class="btn btn--primary" type="button" (click)="createFood()" [disabled]="creatingFood()">
-        Guardar alimento
-      </button>
-    </div>
-  }
-
-  @if (searching()) {
-    <p class="empty">Buscando…</p>
-  }
-
-  @for (food of foods(); track food.id) {
-    <button class="food" type="button" (click)="selectFood(food)">
-      <span class="food__main">
-        <span class="food__name">{{ food.name }}</span>
-        <span class="food__meta tiny muted">
-          {{ food.stateTag }} · {{ food.kcalPer100g }} kcal/100 g
-          @if (food.userId !== null) {
-            · mío
-          }
-        </span>
-      </span>
-      <span class="food__macro tiny num">P {{ food.proteinPer100g }} g</span>
-    </button>
-  }
-
-  @if (!searching() && !foods().length) {
-    <p class="empty">Sin resultados. Crea el alimento o cambia la búsqueda.</p>
-  }
-</app-sheet>
-
-<app-sheet [open]="sheet() === 'grams'" [title]="selectedFood()?.name ?? 'Gramos'" (closed)="closeSheet()">
-  @if (selectedFood(); as food) {
-    <p class="muted small">
-      {{ food.stateTag }} · {{ food.kcalPer100g }} kcal por 100 g
-    </p>
-
-    <div class="field">
-      <span class="field__label">Gramos en la báscula</span>
-      <input
-        class="input input--big"
-        inputmode="decimal"
-        [value]="grams()"
-        (input)="onGramsInput($event)"
-      />
-    </div>
-
-    <div class="row">
-      @for (option of quickGramOptions; track option) {
-        <button class="btn btn--ghost grow" type="button" (click)="setGrams(option)">
-          {{ option }}g
-        </button>
-      }
-    </div>
-
-    @if (gramsPreview(); as preview) {
-      <div class="preview">
-        <span class="preview__kcal num">{{ preview.kcal }} kcal</span>
-        <span class="tiny muted num">
-          P {{ preview.protein }} · C {{ preview.carbs }} · G {{ preview.fat }}
-        </span>
       </div>
     }
 
-    <button class="btn btn--primary btn--block" type="button" (click)="saveGrams()" [disabled]="busy()">
-      Guardar comida
+    <div class="grid-2">
+      <div class="field">
+        <span class="field__label">Comida</span>
+        <select class="input" formControlName="mealType">
+          @for (type of mealTypes; track type) {
+            <option [ngValue]="type">{{ mealLabels[type] }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <span class="field__label">Hora</span>
+        <input class="input" type="time" formControlName="loggedAt" />
+      </div>
+    </div>
+
+    @if (editingEntry()) {
+      @if (editingHasUnit()) {
+        <div class="field">
+          <span class="field__label">Cantidad</span>
+          <input class="input" type="number" min="0" step="any" formControlName="quantity" />
+        </div>
+      }
+    } @else {
+      @switch (entryForm.controls.sourceType.value) {
+        @case ('FOOD') {
+          <input
+            class="input"
+            type="search"
+            placeholder="Buscar alimento…"
+            [value]="foodQuery()"
+            (input)="onFoodQuery($event)"
+          />
+
+          <button class="btn btn--quiet" type="button" (click)="toggleNewFood()">
+            {{ showNewFood() ? 'Cancelar' : '+ Crear alimento nuevo' }}
+          </button>
+
+          @if (showNewFood()) {
+            <div class="card card--tight" [formGroup]="newFoodForm">
+              <div class="field">
+                <span class="field__label">Nombre</span>
+                <input class="input" formControlName="name" />
+              </div>
+              <div class="field">
+                <span class="field__label">Estado</span>
+                <select class="input" formControlName="stateTag">
+                  @for (tag of stateTags; track tag) {
+                    <option [value]="tag">{{ tag }}</option>
+                  }
+                </select>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <span class="field__label">kcal /100 g</span>
+                  <input class="input" inputmode="decimal" type="number" min="0" formControlName="kcalPer100g" />
+                </div>
+                <div class="field">
+                  <span class="field__label">Proteína /100 g</span>
+                  <input class="input" inputmode="decimal" type="number" min="0" formControlName="proteinPer100g" />
+                </div>
+                <div class="field">
+                  <span class="field__label">Carbos /100 g</span>
+                  <input class="input" inputmode="decimal" type="number" min="0" formControlName="carbsPer100g" />
+                </div>
+                <div class="field">
+                  <span class="field__label">Grasa /100 g</span>
+                  <input class="input" inputmode="decimal" type="number" min="0" formControlName="fatPer100g" />
+                </div>
+              </div>
+              <button class="btn btn--primary" type="button" (click)="createFood()" [disabled]="creatingFood()">
+                Guardar alimento
+              </button>
+            </div>
+          }
+
+          @if (searching()) {
+            <p class="empty">Buscando…</p>
+          }
+
+          @for (food of foods(); track food.id) {
+            <button class="food" type="button" (click)="selectFood(food)">
+              <span class="food__main">
+                <span class="food__name">{{ food.name }}</span>
+                <span class="food__meta tiny muted">
+                  {{ food.stateTag }} · {{ food.kcalPer100g }} kcal/100 g
+                  @if (food.userId !== null) {
+                    · mío
+                  }
+                </span>
+              </span>
+              <span class="food__macro tiny num">P {{ food.proteinPer100g }} g</span>
+            </button>
+          }
+
+          @if (!searching() && !foods().length) {
+            <p class="empty">Busca un alimento o crea uno nuevo.</p>
+          }
+
+          @if (selectedFood(); as food) {
+            <div class="card card--tight">
+              <p class="small strong">{{ food.name }}</p>
+              <div class="field">
+                <span class="field__label">Unidad</span>
+                <select class="input" formControlName="unitId">
+                  @for (unit of food.units; track unit.id) {
+                    <option [ngValue]="unit.id" [disabled]="unit.gramsEquivalent === null">
+                      {{ unit.label }}
+                      @if (unit.gramsEquivalent === null) {
+                        (sin equivalencia en gramos)
+                      } @else {
+                        · {{ unit.gramsEquivalent }} g
+                      }
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="field">
+                <span class="field__label">Cantidad</span>
+                <input class="input" type="number" min="0" step="any" formControlName="quantity" />
+              </div>
+              @if (selectedUnit; as unit) {
+                @if (unit.gramsEquivalent !== null) {
+                  <p class="preview muted tiny">
+                    1 {{ unit.label }} = {{ unit.gramsEquivalent }} g · {{ quantityValue }} {{ unit.label }}
+                    ≈ {{ unit.gramsEquivalent * quantityValue }} g
+                  </p>
+                } @else {
+                  <p class="alert" role="alert">{{ unitWithoutGramsError }}</p>
+                }
+              }
+            </div>
+          }
+        }
+        @case ('RECIPE') {
+          <div class="field">
+            <span class="field__label">Receta</span>
+            <select class="input" formControlName="recipeId">
+              <option [ngValue]="null">Selecciona una receta</option>
+              @for (recipe of recipes(); track recipe.id) {
+                <option [ngValue]="recipe.id">{{ recipe.title }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <span class="field__label">Cómo medir</span>
+            <div class="segmented">
+              <button
+                type="button"
+                class="btn grow"
+                [class.btn--primary]="entryForm.controls.portionMode.value === 'PORTIONS'"
+                (click)="setPortionMode('PORTIONS')"
+              >
+                Porciones
+              </button>
+              <button
+                type="button"
+                class="btn grow"
+                [class.btn--primary]="entryForm.controls.portionMode.value === 'GRAMS'"
+                (click)="setPortionMode('GRAMS')"
+              >
+                Gramos
+              </button>
+            </div>
+          </div>
+          @if (entryForm.controls.portionMode.value === 'PORTIONS') {
+            <div class="field">
+              <span class="field__label">Porciones</span>
+              <input class="input" type="number" min="0" step="any" formControlName="portionCount" />
+            </div>
+          } @else {
+            <div class="field">
+              <span class="field__label">Gramos consumidos</span>
+              <input class="input" type="number" min="0" step="any" formControlName="consumedGrams" />
+            </div>
+          }
+          @for (recipe of recipes(); track recipe.id) {
+            @if (recipe.id === entryForm.controls.recipeId.value) {
+              <p class="preview muted tiny">{{ previewFor(recipe) }}</p>
+            }
+          }
+        }
+        @case ('OFF_PLAN') {
+          <div class="field">
+            <span class="field__label">¿Qué comiste?</span>
+            <input class="input" formControlName="entryName" placeholder="Tacos al pastor" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <span class="field__label">Calorías</span>
+              <input class="input" type="number" min="0" step="any" formControlName="kcal" />
+            </div>
+            <div class="field">
+              <span class="field__label">Proteína</span>
+              <input class="input" type="number" min="0" step="any" formControlName="protein" />
+            </div>
+            <div class="field">
+              <span class="field__label">Carbos</span>
+              <input class="input" type="number" min="0" step="any" formControlName="carbs" />
+            </div>
+            <div class="field">
+              <span class="field__label">Grasa</span>
+              <input class="input" type="number" min="0" step="any" formControlName="fat" />
+            </div>
+          </div>
+        }
+      }
+    }
+
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}</p>
+    }
+
+    <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+      {{ editingEntry() ? 'Guardar cambios' : 'Guardar registro' }}
     </button>
-    <button class="btn btn--quiet" type="button" (click)="backToFoods()">Cambiar alimento</button>
-  }
-</app-sheet>
-
-<app-sheet [open]="sheet() === 'offplan'" title="Antojo" (closed)="closeSheet()">
-  <p class="muted small">
-    Se registra fuera de plan: cuenta calorías pero baja tu porcentaje de comida limpia.
-  </p>
-
-  <div class="field">
-    <span class="field__label">¿Qué comiste?</span>
-    <input class="input" [value]="offLabel()" (input)="offLabel.set($any($event.target).value)" placeholder="Tacos al pastor" />
-  </div>
-
-  <div class="field">
-    <span class="field__label">Calorías</span>
-    <input class="input" inputmode="numeric" [value]="offKcal()" (input)="offKcal.set($any($event.target).value)" placeholder="350" />
-  </div>
-
-  <button class="btn btn--primary btn--block" type="button" (click)="saveOffPlan()" [disabled]="busy()">
-    Registrar antojo
-  </button>
+  </form>
 </app-sheet>

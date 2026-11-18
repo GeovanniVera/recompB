@@ -1,5 +1,6 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ActivityProfile, NutritionPlan, Profile, Targets } from './api.models';
 import { NutritionPlanApi } from './nutrition-plan.api';
 import { PlanStateService } from './plan-state.service';
@@ -173,5 +174,28 @@ describe('PlanStateService', () => {
 
     service.setActivePlan(ACTIVE_PLAN);
     expect(service.needsOnboarding()).toBe(false);
+  });
+
+  it('propaga errores no-404 del plan activo e invalida la caché para reintentar', () => {
+    for (const status of [503, 0]) {
+      // Start each cycle with a fresh cached load (no HTTP until subscription).
+      service.refresh();
+      activePlanGet.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
+
+      let captured: unknown = null;
+      service.ensureLoaded().subscribe({ error: (value) => (captured = value) });
+
+      expect(captured).toBeInstanceOf(HttpErrorResponse);
+      expect((captured as HttpErrorResponse).status).toBe(status);
+      expect(service.loading()).toBe(false);
+
+      const callsBeforeRetry = activePlanGet.mock.calls.length;
+      activePlanGet.mockReturnValue(of<NutritionPlan | null>(ACTIVE_PLAN));
+      service.ensureLoaded().subscribe();
+
+      expect(activePlanGet.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
+      expect(service.activePlan()).toEqual(ACTIVE_PLAN);
+      expect(service.needsOnboarding()).toBe(false);
+    }
   });
 });

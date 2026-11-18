@@ -1,5 +1,17 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, defer, finalize, forkJoin, map, of, shareReplay, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  finalize,
+  forkJoin,
+  map,
+  of,
+  shareReplay,
+  tap,
+  throwError,
+} from 'rxjs';
 import { ActivityProfile, NutritionPlan, Profile } from './api.models';
 import { apiMessage } from './api-error';
 import { NutritionPlanApi } from './nutrition-plan.api';
@@ -25,6 +37,21 @@ export class PlanStateService {
 
   private loaded$: Observable<void> | null = null;
 
+  /**
+   * A 404 means "resource does not exist" and is mapped to null. Every other
+   * failure — network errors (status 0), 5xx and 4xx alike — must propagate so
+   * callers can react instead of silently treating a transient outage as "no data".
+   */
+  private nullOnNotFound<T>(source: Observable<T>): Observable<T | null> {
+    return source.pipe(
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 404
+          ? of(null)
+          : throwError(() => error),
+      ),
+    );
+  }
+
   /** Shared, lazily created load. No HTTP happens until something subscribes. */
   ensureLoaded(): Observable<void> {
     if (this.loaded$ === null) {
@@ -32,9 +59,9 @@ export class PlanStateService {
         this.loading.set(true);
         this.error.set(null);
         return forkJoin({
-          profile: this.profileApi.get().pipe(catchError(() => of(null))),
-          activity: this.profileApi.getActivity().pipe(catchError(() => of(null))),
-          activePlan: this.planApi.getActivePlan().pipe(catchError(() => of(null))),
+          profile: this.nullOnNotFound(this.profileApi.get()),
+          activity: this.nullOnNotFound(this.profileApi.getActivity()),
+          activePlan: this.nullOnNotFound(this.planApi.getActivePlan()),
         });
       }).pipe(
         tap(({ profile, activity, activePlan }) => {
@@ -44,7 +71,9 @@ export class PlanStateService {
         }),
         catchError((error: unknown) => {
           this.error.set(apiMessage(error, 'No pudimos cargar tu información.'));
-          return of(null);
+          // A failed load must not be cached: the next ensureLoaded() re-issues HTTP.
+          this.loaded$ = null;
+          return throwError(() => error);
         }),
         map(() => undefined),
         finalize(() => this.loading.set(false)),

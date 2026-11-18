@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { DailySummary } from './api.models';
+import { CreateMealEntryRequest, DailySummary, UpdateMealEntryRequest } from './api.models';
 import { nowTime } from './date.util';
 
 @Injectable({ providedIn: 'root' })
@@ -45,5 +45,17 @@ export class DailyApi {
 
   removeEntry(date: string, entryId: number): Observable<DailySummary> {
     return this.http.delete<DailySummary>(`${this.base}/${date}/entries/${entryId}`);
+  }
+
+  addEntry(date: string, payload: CreateMealEntryRequest): Observable<DailySummary> {
+    return this.http.post<DailySummary>(`${this.base}/${date}/entries`, payload);
+  }
+
+  updateEntry(
+    date: string,
+    entryId: number,
+    payload: UpdateMealEntryRequest,
+  ): Observable<DailySummary> {
+    return this.http.put<DailySummary>(`${this.base}/${date}/entries/${entryId}`, payload);
   }
 }
