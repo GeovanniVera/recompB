@@ -12,11 +12,13 @@ import com.geovanni.miscalorias.analytics.service.AnalyticsService;
 import com.geovanni.miscalorias.auth.domain.AppUser;
 import com.geovanni.miscalorias.auth.repository.AppUserRepository;
 import com.geovanni.miscalorias.config.AppTimeProperties;
+import com.geovanni.miscalorias.notifications.domain.NotificationLog;
+import com.geovanni.miscalorias.notifications.domain.NotificationStatus;
+import com.geovanni.miscalorias.notifications.service.NotificationLogService;
 import com.geovanni.miscalorias.notifications.web.dto.TmbCheckResult;
 import com.geovanni.miscalorias.profile.service.ProfileService;
 import com.geovanni.miscalorias.profile.web.dto.TargetResponse;
 import com.geovanni.miscalorias.shared.web.ResourceNotFoundException;
-import com.geovanni.miscalorias.telegram.TelegramClient;
 
 /**
  * Two daily sweeps. Both are no-ops when {@code app.notifications.enabled=false}.
@@ -30,17 +32,17 @@ public class NotificationScheduler {
             + "y regístralo en Recomp3B.");
 
     private final AppUserRepository userRepository;
-    private final TelegramClient telegramClient;
+    private final NotificationLogService notificationLogService;
     private final AnalyticsService analyticsService;
     private final ProfileService profileService;
     private final NotificationProperties properties;
     private final AppTimeProperties timeProperties;
 
-    public NotificationScheduler(AppUserRepository userRepository, TelegramClient telegramClient,
+    public NotificationScheduler(AppUserRepository userRepository, NotificationLogService notificationLogService,
             AnalyticsService analyticsService, ProfileService profileService,
             NotificationProperties properties, AppTimeProperties timeProperties) {
         this.userRepository = userRepository;
-        this.telegramClient = telegramClient;
+        this.notificationLogService = notificationLogService;
         this.analyticsService = analyticsService;
         this.profileService = profileService;
         this.properties = properties;
@@ -80,8 +82,9 @@ public class NotificationScheduler {
         for (AppUser user : usersToNotify()) {
             try {
                 if (analyticsService.isCheckInDue(user.getId(), today)) {
-                    telegramClient.sendMessage(user.getTelegramChatId(), CHECK_IN_REMINDER);
-                    log.info("Check-in reminder sent to user {}", user.getId());
+                    notificationLogService.recordAndSend(user.getId(), "CHECK_IN_REMINDER",
+                            "CHECK_IN_REMINDER:%d:%s".formatted(user.getId(), today), CHECK_IN_REMINDER);
+                    log.info("Check-in reminder processed for user {}", user.getId());
                 }
             } catch (RuntimeException ex) {
                 log.error("Check-in reminder failed for user {}", user.getId(), ex);
@@ -122,9 +125,16 @@ public class NotificationScheduler {
         String text = ("Alerta de piso TMB: llevas %d de %d kcal hoy. Te faltan %d kcal para llegar "
                 + "a tu mínimo vital (TMB). Come algo con proteína para cuidar el músculo.")
                 .formatted(consumedKcal, tmb, missingKcal);
-        telegramClient.sendMessage(chatId, text);
+        NotificationLog notification = notificationLogService.recordAndSend(
+                userId, "TMB_CHECK", "TMB_CHECK:%d:%s".formatted(userId, date), text);
 
-        return new TmbCheckResult(true, consumedKcal, tmb, missingKcal, text);
+        if (notification == null || notification.getStatus() == NotificationStatus.SKIPPED) {
+            return new TmbCheckResult(false, consumedKcal, tmb, missingKcal,
+                    "Ya se envió este recordatorio hoy.");
+        }
+
+        boolean sent = notification.getStatus() == NotificationStatus.SENT;
+        return new TmbCheckResult(sent, consumedKcal, tmb, missingKcal, text);
     }
 
     private List<AppUser> usersToNotify() {

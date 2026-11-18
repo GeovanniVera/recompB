@@ -15,7 +15,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * V1..V12 against a real MySQL 8.4 with Hibernate schema validation enabled.
+ * V1..V13 against a real MySQL 8.4 with Hibernate schema validation enabled.
  * Verifies that V9 adds the catalog metadata and creates only the exact 'g'
  * unit, without ever interpreting ambiguous legacy quick amounts.
  */
@@ -39,10 +39,10 @@ class FoodUnitMigrationIT {
     @Test
     void appliesAllMigrations() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
-        assertThat(flyway.info().applied()).hasSize(12);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+        assertThat(flyway.info().applied()).hasSize(13);
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
     }
 
     @Test

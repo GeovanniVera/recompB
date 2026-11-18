@@ -130,17 +130,37 @@ class EvaluationServiceTest {
     }
 
     @Test
+    void fewerLoggedDaysThanTheMinimumProduceInsufficientDataWithoutTouchingThePlan() {
+        stubMeasurements("80.00", "78.50");
+        when(dailyLogRepository.findByUserIdAndLogDateBetweenOrderByLogDateAsc(USER_ID, START, END))
+                .thenReturn(logs(5));
+
+        Evaluation result = service.runEvaluation(USER_ID, END);
+
+        assertThat(result.getEvaluationStatus()).isEqualTo(EvaluationStatus.INSUFFICIENT_DATA);
+        assertThat(result.getDecision()).isEqualTo(EvaluationDecision.PENDING);
+        assertThat(result.getRecommendation())
+                .contains("al menos 7 días registrados")
+                .contains("solo hay 5");
+        assertThat(result.getAdherencePct()).isNull();
+        assertThat(result.getWeightChangePct()).isEqualByComparingTo("-1.875");
+        verifyNoInteractions(nutritionPlanService);
+        assertThat(plan.getStatus()).isEqualTo(PlanStatus.ACTIVE);
+        assertThat(plan.getVersion()).isEqualTo(1);
+    }
+
+    @Test
     void lowAdherenceWithStalledWeightProducesReviewAndNoPlanChange() {
         stubMeasurements("80.00", "80.00");
         when(dailyLogRepository.findByUserIdAndLogDateBetweenOrderByLogDateAsc(USER_ID, START, END))
-                .thenReturn(logs(5));
+                .thenReturn(logs(7));
 
         Evaluation result = service.runEvaluation(USER_ID, END);
 
         assertThat(result.getEvaluationStatus()).isEqualTo(EvaluationStatus.REVIEW);
         assertThat(result.getDecision()).isEqualTo(EvaluationDecision.PENDING);
         assertThat(result.getWeightChangePct()).isEqualByComparingTo("0.000");
-        assertThat(result.getAdherencePct()).isEqualByComparingTo("35.71");
+        assertThat(result.getAdherencePct()).isEqualByComparingTo("50.00");
         assertThat(result.getRecommendation()).contains("constancia").contains("calorías");
         verifyNoInteractions(nutritionPlanService);
         assertThat(plan.getStatus()).isEqualTo(PlanStatus.ACTIVE);

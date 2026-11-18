@@ -15,8 +15,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * V1..V12 against a real MySQL 8.4. Hibernate schema validation is enabled, so a
- * successful context startup also proves the entities match the schema through V12.
+ * V1..V13 against a real MySQL 8.4. Hibernate schema validation is enabled, so a
+ * successful context startup also proves the entities match the schema through V13.
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
@@ -36,12 +36,12 @@ class RecipeMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesEveryMigrationThroughV12() {
+    void appliesEveryMigrationThroughV13() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
-        assertThat(flyway.info().applied()).hasSize(12);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+        assertThat(flyway.info().applied()).hasSize(13);
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
     }
 
     @Test

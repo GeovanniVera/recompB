@@ -18,7 +18,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * Runs V1..V12 against a real MySQL 8.4 and asks Hibernate to validate every
+ * Runs V1..V13 against a real MySQL 8.4 and asks Hibernate to validate every
  * entity against the resulting schema. Skipped when Docker is not available so
  * a plain {@code mvn verify} on a laptop without Docker still succeeds.
  */
@@ -40,12 +40,12 @@ class FlywayMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesEveryMigrationIncludingV12() {
+    void appliesEveryMigrationIncludingV13() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
-        assertThat(flyway.info().applied()).hasSize(12);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
+        assertThat(flyway.info().applied()).hasSize(13);
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
     }
 
     @Test

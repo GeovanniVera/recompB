@@ -110,6 +110,16 @@ public class EvaluationService {
 
         List<DailyLog> logs = dailyLogRepository
                 .findByUserIdAndLogDateBetweenOrderByLogDateAsc(userId, periodStart, periodEnd);
+
+        int minLoggedDays = properties.getMinLoggedDays();
+        if (logs.size() < minLoggedDays) {
+            String recommendation = ("Se requieren al menos %d días registrados para evaluar; "
+                    + "solo hay %d.").formatted(minLoggedDays, logs.size());
+            return persist(new Evaluation(user, plan, periodEnd, periodStart, periodEnd,
+                    EvaluationStatus.INSUFFICIENT_DATA, startAvg, endAvg, weightChangePct, null,
+                    recommendation, EvaluationDecision.PENDING, null));
+        }
+
         BigDecimal adherencePct = BigDecimal.valueOf(logs.size())
                 .multiply(HUNDRED)
                 .divide(BigDecimal.valueOf(properties.periodDays()), ADHERENCE_SCALE, RoundingMode.HALF_UP);

@@ -18,8 +18,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * V1..V12 against a real MySQL 8.4, with test-only legacy meal entries seeded
- * before V11, and the schema is now at V12. Hibernate schema validation is enabled, so a successful context
+ * V1..V13 against a real MySQL 8.4, with test-only legacy meal entries seeded
+ * before V11, and the schema is now at V13. Hibernate schema validation is enabled, so a successful context
  * startup also proves the enriched MealEntry entity matches the migrated schema.
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -41,17 +41,17 @@ class MealEntryMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesEveryMainMigrationThroughV12() {
+    void appliesEveryMainMigrationThroughV13() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
 
         List<String> versions = Arrays.stream(flyway.info().applied())
                 .map(info -> info.getVersion().getVersion())
                 .toList();
         assertThat(versions).contains("3.1", "9.1");
         assertThat(versions.stream().filter(version -> !version.contains(".")).toList())
-                .hasSize(12)
-                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
+                .hasSize(13)
+                .contains("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13");
     }
 
     @Test

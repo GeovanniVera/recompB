@@ -31,6 +31,11 @@ public record EvaluationProperties(
         return periodDays / 2;
     }
 
+    /** Convenience alias for {@link #minLoggedDays()}. */
+    public int getMinLoggedDays() {
+        return minLoggedDays;
+    }
+
     /** Returns the configured band, or a no-change band when none is available. */
     public WeightBand bandFor(NutritionModality modality) {
         if (weightBands == null || modality == null) {

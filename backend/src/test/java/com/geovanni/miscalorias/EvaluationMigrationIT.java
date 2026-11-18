@@ -21,7 +21,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * V1..V12 against a real MySQL 8.4 with Hibernate schema validation enabled.
+ * V1..V13 against a real MySQL 8.4 with Hibernate schema validation enabled.
  * Test-only migrations seed legacy check-ins so the V12 backfill is verified
  * with actual rows and its deduplication keeps the newest row per date.
  */
@@ -44,17 +44,17 @@ class EvaluationMigrationIT {
     private JdbcTemplate jdbc;
 
     @Test
-    void appliesAllMigrationsThroughV12() {
+    void appliesAllMigrationsThroughV13() {
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("12");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("13");
         assertThat(flyway.info().applied()).extracting(info -> info.getVersion().getVersion())
-                .contains("1", "2", "3", "3.1", "4", "5", "6", "7", "8", "9", "9.1", "10", "11", "12");
+                .contains("1", "2", "3", "3.1", "4", "5", "6", "7", "8", "9", "9.1", "10", "11", "12", "13");
 
         List<String> mainVersions = Arrays.stream(flyway.info().applied())
                 .map(info -> info.getVersion().getVersion())
                 .filter(version -> !version.contains("."))
                 .toList();
-        assertThat(mainVersions).hasSize(12);
+        assertThat(mainVersions).hasSize(13);
     }
 
     @Test
