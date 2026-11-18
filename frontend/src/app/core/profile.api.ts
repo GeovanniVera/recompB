@@ -1,7 +1,12 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Profile, UpdateProfile } from './api.models';
+import {
+  ActivityProfile,
+  Profile,
+  UpdateActivityProfileRequest,
+  UpdateProfileRequest,
+} from './api.models';
 
 @Injectable({ providedIn: 'root' })
 export class ProfileApi {
@@ -11,7 +16,15 @@ export class ProfileApi {
     return this.http.get<Profile>('/api/profile');
   }
 
-  update(body: UpdateProfile): Observable<Profile> {
+  update(body: UpdateProfileRequest): Observable<Profile> {
     return this.http.put<Profile>('/api/profile', body);
+  }
+
+  getActivity(): Observable<ActivityProfile> {
+    return this.http.get<ActivityProfile>('/api/activity-profile');
+  }
+
+  updateActivity(payload: UpdateActivityProfileRequest): Observable<ActivityProfile> {
+    return this.http.put<ActivityProfile>('/api/activity-profile', payload);
   }
 }

@@ -1,0 +1,298 @@
+<main class="onboarding-shell">
+  <section class="card onboarding-card" aria-labelledby="onboarding-title">
+    <header class="onboarding-head">
+      <p class="brand__eyebrow">Recomp3B</p>
+      <h1 id="onboarding-title" class="page-head__title">Arma tu plan</h1>
+      <p class="page-head__sub">Cuatro pasos para calcular tus objetivos.</p>
+    </header>
+
+    <div class="onboarding-progress" aria-label="Progreso del alta">
+      @for (n of steps; track n) {
+        <span
+          class="onboarding-progress__dot"
+          [class.onboarding-progress__dot--active]="n === step()"
+          [class.onboarding-progress__dot--done]="n < step()"
+        ></span>
+      }
+    </div>
+    <p class="tiny muted">Paso {{ step() }} de 4</p>
+
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}</p>
+    }
+    @if (info()) {
+      <p class="feedback feedback--info" role="status">{{ info() }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="next()" novalidate>
+      @if (step() === 1) {
+        <div class="stack-3">
+          <h2 class="card__title">Tus datos</h2>
+
+          <label class="field">
+            <span class="field__label">Sexo</span>
+            <select class="input" formControlName="sex">
+              @for (option of sexes; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.sex.touched && form.controls.sex.invalid) {
+              <span class="field__error">Elige tu sexo.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Fecha de nacimiento</span>
+            <input
+              class="input"
+              type="date"
+              formControlName="birthDate"
+              [attr.aria-invalid]="form.controls.birthDate.touched && form.controls.birthDate.invalid"
+            />
+            @if (form.controls.birthDate.touched && form.controls.birthDate.invalid) {
+              <span class="field__error">
+                @if (form.controls.birthDate.hasError('required')) {
+                  Escribe tu fecha de nacimiento.
+                } @else {
+                  Debes tener al menos 18 años y una fecha válida.
+                }
+              </span>
+            }
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Estatura (cm)</span>
+              <input
+                class="input"
+                type="number"
+                formControlName="heightCm"
+                min="120"
+                max="250"
+                [attr.aria-invalid]="form.controls.heightCm.touched && form.controls.heightCm.invalid"
+              />
+              @if (form.controls.heightCm.touched && form.controls.heightCm.invalid) {
+                <span class="field__error">La estatura va de 120 a 250 cm.</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field__label">Peso (kg)</span>
+              <input
+                class="input"
+                type="number"
+                step="0.1"
+                formControlName="weightKg"
+                min="35"
+                max="300"
+                [attr.aria-invalid]="form.controls.weightKg.touched && form.controls.weightKg.invalid"
+              />
+              @if (form.controls.weightKg.touched && form.controls.weightKg.invalid) {
+                <span class="field__error">El peso va de 35 a 300 kg.</span>
+              }
+            </label>
+          </div>
+
+          <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+            Continuar
+          </button>
+        </div>
+      } @else if (step() === 2) {
+        <div class="stack-3">
+          <h2 class="card__title">Tu actividad</h2>
+
+          <label class="field">
+            <span class="field__label">Actividad diaria</span>
+            <select class="input" formControlName="dailyActivityLevel">
+              @for (option of activityLevels; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.dailyActivityLevel.touched && form.controls.dailyActivityLevel.invalid) {
+              <span class="field__error">Elige tu nivel de actividad.</span>
+            }
+          </label>
+
+          <div class="grid-2">
+            <label class="field">
+              <span class="field__label">Días de entrenamiento</span>
+              <input
+                class="input"
+                type="number"
+                formControlName="trainingDaysPerWeek"
+                min="0"
+                max="7"
+                [attr.aria-invalid]="
+                  form.controls.trainingDaysPerWeek.touched && form.controls.trainingDaysPerWeek.invalid
+                "
+              />
+              @if (form.controls.trainingDaysPerWeek.touched && form.controls.trainingDaysPerWeek.invalid) {
+                <span class="field__error">Los días van de 0 a 7.</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field__label">Minutos por sesión</span>
+              <input
+                class="input"
+                type="number"
+                formControlName="trainingMinutes"
+                min="0"
+                max="600"
+                [attr.aria-invalid]="
+                  form.controls.trainingMinutes.touched && form.controls.trainingMinutes.invalid
+                "
+              />
+              @if (form.controls.trainingMinutes.touched && form.controls.trainingMinutes.invalid) {
+                <span class="field__error">Los minutos van de 0 a 600.</span>
+              }
+            </label>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Intensidad</span>
+            <select class="input" formControlName="trainingIntensity">
+              @for (option of intensities; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.trainingIntensity.touched && form.controls.trainingIntensity.invalid) {
+              <span class="field__error">Elige la intensidad.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Tipo de entrenamiento</span>
+            <select class="input" formControlName="trainingType">
+              @for (option of trainingTypes; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.trainingType.touched && form.controls.trainingType.invalid) {
+              <span class="field__error">Elige el tipo de entrenamiento.</span>
+            }
+          </label>
+
+          <div class="row row--between">
+            <button class="btn btn--ghost" type="button" (click)="back()" [disabled]="busy()">
+              Atrás
+            </button>
+            <button class="btn btn--primary" type="submit" [disabled]="busy()">Continuar</button>
+          </div>
+        </div>
+      } @else if (step() === 3) {
+        <div class="stack-3">
+          <h2 class="card__title">Tu objetivo</h2>
+          <p class="hint">Elegimos la modalidad y la ecuación con las que se calculará tu plan.</p>
+
+          <label class="field">
+            <span class="field__label">Modalidad</span>
+            <select class="input" formControlName="modality">
+              @for (option of modalities; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.modality.touched && form.controls.modality.invalid) {
+              <span class="field__error">Elige una modalidad.</span>
+            }
+          </label>
+
+          <label class="field">
+            <span class="field__label">Ecuación metabólica</span>
+            <select class="input" formControlName="equation">
+              @for (option of equations; track option) {
+                <option [value]="option">{{ label(option) }}</option>
+              }
+            </select>
+            @if (form.controls.equation.touched && form.controls.equation.invalid) {
+              <span class="field__error">Elige una ecuación.</span>
+            }
+          </label>
+
+          <div class="row row--between">
+            <button class="btn btn--ghost" type="button" (click)="back()" [disabled]="busy()">
+              Atrás
+            </button>
+            <button class="btn btn--primary" type="submit" [disabled]="busy()">
+              {{ busy() ? 'Calculando…' : 'Calcular propuesta' }}
+            </button>
+          </div>
+        </div>
+      } @else {
+        <div class="stack-3">
+          <h2 class="card__title">Tu propuesta</h2>
+
+          @if (proposal(); as plan) {
+            <div class="targets">
+              <div class="target target--main">
+                <span class="target__label">Objetivo</span>
+                <span class="target__value num">{{ plan.targetKcal }} kcal</span>
+              </div>
+              <div class="target">
+                <span class="target__label">GER</span>
+                <span class="target__value num">{{ plan.gerKcal }}</span>
+              </div>
+              <div class="target">
+                <span class="target__label">Factor actividad</span>
+                <span class="target__value num">{{ plan.activityFactor }}</span>
+              </div>
+              <div class="target">
+                <span class="target__label">GET</span>
+                <span class="target__value num">{{ plan.getKcal }}</span>
+              </div>
+              <div class="target">
+                <span class="target__label">Ajuste</span>
+                <span class="target__value num">{{ plan.energyAdjustmentPct }}%</span>
+              </div>
+              <div class="target">
+                <span class="target__label">Peso de referencia</span>
+                <span class="target__value num">{{ plan.weightReferenceKg }} kg</span>
+              </div>
+            </div>
+
+            <div class="macros">
+              <div class="macro-item">
+                <span class="muted tiny">Proteína</span>
+                <span class="num strong">{{ plan.proteinG }} g</span>
+              </div>
+              <div class="macro-item">
+                <span class="muted tiny">Grasas</span>
+                <span class="num strong">{{ plan.fatG }} g</span>
+              </div>
+              <div class="macro-item">
+                <span class="muted tiny">Carbohidratos</span>
+                <span class="num strong">{{ plan.carbsG }} g</span>
+              </div>
+            </div>
+
+            <p class="tiny muted">
+              {{ label(plan.modality) }} · {{ label(plan.equation) }} · Edad
+              {{ plan.ageAtCalculation }} · Versión {{ plan.version ?? '—' }}
+            </p>
+
+            @if (plan.warnings.length > 0) {
+              <div class="stack-2">
+                @for (warning of plan.warnings; track $index) {
+                  <p class="alert">{{ warning }}</p>
+                }
+              </div>
+            }
+
+            <div class="row row--between">
+              <button class="btn btn--ghost" type="button" (click)="correct()" [disabled]="busy()">
+                Corregir datos
+              </button>
+              <button class="btn btn--ghost" type="button" (click)="reject()" [disabled]="busy()">
+                Descartar
+              </button>
+            </div>
+
+            <button class="btn btn--primary btn--block" type="button" (click)="confirm()" [disabled]="busy()">
+              {{ busy() ? 'Guardando…' : 'Confirmar plan' }}
+            </button>
+          }
+        </div>
+      }
+    </form>
+  </section>
+</main>

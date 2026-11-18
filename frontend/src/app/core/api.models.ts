@@ -158,10 +158,12 @@ export interface CreateCheckIn {
   note?: string | null;
 }
 
+export type Sex = 'MALE' | 'FEMALE';
+
 export interface Profile {
   id: number;
   userId: number;
-  sex: string;
+  sex: Sex;
   age: number;
   heightCm: number;
   currentWeightKg: number;
@@ -172,12 +174,110 @@ export interface Profile {
   fatPerKg: number;
   updatedAt: string;
   targets: Targets;
+  birthDate: string | null;
+  requiresBirthDateUpdate: boolean;
 }
 
-export interface UpdateProfile {
+export interface UpdateProfileRequest {
   age?: number;
   heightCm?: number;
   currentWeightKg?: number;
   gymDaysPerWeek?: number;
   deficitPct?: number;
+  birthDate?: string | null;
 }
+
+/** @deprecated Use {@link UpdateProfileRequest} instead. */
+export type UpdateProfile = UpdateProfileRequest;
+
+export type DailyActivityLevel = 'SEDENTARY' | 'LIGHT' | 'MODERATE' | 'ACTIVE' | 'VERY_ACTIVE' | 'LEGACY';
+export type TrainingIntensity = 'LOW' | 'MODERATE' | 'HIGH' | 'LEGACY';
+export type TrainingType = 'STRENGTH' | 'CARDIO' | 'MIXED' | 'NONE' | 'LEGACY';
+
+export interface ActivityProfile {
+  id: number;
+  userId: number;
+  dailyActivityLevel: DailyActivityLevel;
+  trainingDaysPerWeek: number;
+  trainingMinutes: number;
+  trainingIntensity: TrainingIntensity;
+  trainingType: TrainingType;
+  validFrom: string | null;
+  validTo: string | null;
+  current: boolean;
+  createdAt: string;
+}
+
+export interface UpdateActivityProfileRequest {
+  dailyActivityLevel: DailyActivityLevel;
+  trainingDaysPerWeek: number;
+  trainingMinutes: number;
+  trainingIntensity: TrainingIntensity;
+  trainingType: TrainingType;
+}
+
+export type PlanStatus = 'DRAFT' | 'ACTIVE' | 'SUPERSEDED' | 'CANCELLED';
+export type NutritionModality = 'RECOMPOSITION' | 'FAT_LOSS' | 'BULKING' | 'MAINTENANCE';
+export type MetabolicEquation = 'MIFFLIN_ST_JEOR' | 'HARRIS_BENEDICT';
+
+export interface CreatePlanProposalRequest {
+  modality?: NutritionModality;
+  equation?: MetabolicEquation;
+  sex?: Sex;
+  age?: number;
+  birthDate?: string;
+  weightReferenceKg?: number;
+  heightCm?: number;
+  dailyActivityLevel?: DailyActivityLevel;
+  trainingDaysPerWeek?: number;
+  trainingMinutes?: number;
+  trainingIntensity?: TrainingIntensity;
+  trainingType?: TrainingType;
+  changeReason?: string;
+}
+
+export interface NutritionPlan {
+  id: number;
+  userId: number;
+  version: number | null;
+  status: PlanStatus;
+  modality: NutritionModality;
+  equation: MetabolicEquation;
+  sexUsed: Sex;
+  ageAtCalculation: number;
+  weightReferenceKg: number;
+  heightCm: number;
+  gerKcal: number;
+  activityFactor: number;
+  getKcal: number;
+  energyAdjustmentPct: number;
+  targetKcal: number;
+  proteinG: number;
+  fatG: number;
+  carbsG: number;
+  activitySnapshot: Record<string, unknown>;
+  calculationParameters: Record<string, unknown>;
+  warnings: string[];
+  changeReason: string | null;
+  validFrom: string | null;
+  validTo: string | null;
+  createdAt: string;
+}
+
+export type NutritionPlanProposal = NutritionPlan;
+
+export interface ConfirmPlanRequest {
+  changeReason?: string;
+}
+
+/** Select options mirrored from the backend enums (LEGACY included for completeness). */
+export const SEXES: readonly Sex[] = ['MALE', 'FEMALE'];
+export const DAILY_ACTIVITY_LEVELS: readonly DailyActivityLevel[] = [
+  'SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'VERY_ACTIVE', 'LEGACY',
+];
+export const TRAINING_INTENSITIES: readonly TrainingIntensity[] = ['LOW', 'MODERATE', 'HIGH', 'LEGACY'];
+export const TRAINING_TYPES: readonly TrainingType[] = ['STRENGTH', 'CARDIO', 'MIXED', 'NONE', 'LEGACY'];
+export const NUTRITION_MODALITIES: readonly NutritionModality[] = [
+  'RECOMPOSITION', 'FAT_LOSS', 'BULKING', 'MAINTENANCE',
+];
+export const METABOLIC_EQUATIONS: readonly MetabolicEquation[] = ['MIFFLIN_ST_JEOR', 'HARRIS_BENEDICT'];

@@ -2,12 +2,12 @@
   <header class="page-head">
     <div>
       <h1 class="page-head__title">Mi Plan</h1>
-      <p class="page-head__sub">Tus números, explicados</p>
+      <p class="page-head__sub">Tu plan, por versiones</p>
     </div>
-    @if (saving()) {
+    @if (busy()) {
       <span class="pill">Guardando…</span>
-    } @else if (savedAt()) {
-      <span class="pill pill--ok">Guardado {{ savedAt() }}</span>
+    } @else if (notice()) {
+      <span class="pill pill--ok" role="status">{{ notice() }}</span>
     }
   </header>
 
@@ -19,62 +19,77 @@
     <p class="empty">Cargando tu plan…</p>
   }
 
+  <section class="card" aria-labelledby="active-plan-title">
+    <div class="card__head">
+      <h2 class="card__title" id="active-plan-title">Plan activo</h2>
+      @if (activePlan(); as plan) {
+        <span class="version">v{{ plan.version ?? '—' }} · {{ label(plan.status) }}</span>
+      }
+    </div>
+
+    @if (activePlan(); as plan) {
+      <p class="tiny muted num">
+        {{ label(plan.modality) }} · {{ label(plan.equation) }} · desde
+        {{ formatDateLabel(plan.validFrom) }}
+      </p>
+
+      <div class="targets">
+        <div class="target target--main">
+          <span class="target__label">Objetivo</span>
+          <span class="target__value num">{{ plan.targetKcal }} kcal</span>
+        </div>
+        <div class="target">
+          <span class="target__label">GER</span>
+          <span class="target__value num">{{ plan.gerKcal }}</span>
+        </div>
+        <div class="target">
+          <span class="target__label">GET</span>
+          <span class="target__value num">{{ plan.getKcal }}</span>
+        </div>
+      </div>
+
+      <div class="macros">
+        <div class="macro-item">
+          <span class="tiny muted">Proteína</span>
+          <span class="num strong">{{ plan.proteinG }} g</span>
+        </div>
+        <div class="macro-item">
+          <span class="tiny muted">Grasas</span>
+          <span class="num strong">{{ plan.fatG }} g</span>
+        </div>
+        <div class="macro-item">
+          <span class="tiny muted">Carbohidratos</span>
+          <span class="num strong">{{ plan.carbsG }} g</span>
+        </div>
+      </div>
+
+      <p class="tiny muted num">
+        Factor de actividad {{ plan.activityFactor }} · ajuste {{ plan.energyAdjustmentPct }}% ·
+        peso de referencia {{ plan.weightReferenceKg }} kg
+      </p>
+
+      @if (plan.warnings.length > 0) {
+        <div class="stack-2">
+          @for (warning of plan.warnings; track $index) {
+            <p class="alert">{{ warning }}</p>
+          }
+        </div>
+      }
+    } @else {
+      <div class="empty-state">
+        <p class="hint">Todavía no tenés un plan activo. Armalo en unos pasos para ver tus metas.</p>
+        <button class="btn btn--primary" type="button" (click)="goToOnboarding()">
+          Crear mi plan
+        </button>
+      </div>
+    }
+  </section>
+
   @if (profile(); as p) {
     <section class="card">
       <div class="card__head">
-        <h2 class="card__title">Datos base</h2>
-        <span class="card__hint">se recalculan al instante</span>
-      </div>
-
-      <div class="grid-2">
-        <div class="field">
-          <span class="field__label">Edad</span>
-          <input
-            class="input"
-            inputmode="numeric"
-            [value]="age()"
-            (input)="age.set($any($event.target).value); onFieldChange()"
-          />
-        </div>
-        <div class="field">
-          <span class="field__label">Estatura (cm)</span>
-          <input
-            class="input"
-            inputmode="decimal"
-            [value]="height()"
-            (input)="height.set($any($event.target).value); onFieldChange()"
-          />
-        </div>
-        <div class="field">
-          <span class="field__label">Peso (kg)</span>
-          <input
-            class="input"
-            inputmode="decimal"
-            [value]="weight()"
-            (input)="weight.set($any($event.target).value); onFieldChange()"
-          />
-        </div>
-        <div class="field">
-          <span class="field__label">Días de gym</span>
-          <input
-            class="input"
-            inputmode="numeric"
-            [value]="gymDays()"
-            (input)="gymDays.set($any($event.target).value); onFieldChange()"
-          />
-        </div>
-      </div>
-
-      <p class="tiny muted">
-        Sexo: {{ p.sex === 'MALE' ? 'hombre' : 'mujer' }} · déficit {{ (p.deficitPct * 100).toFixed(0) }}% ·
-        proteína {{ p.proteinPerKg }} g/kg · grasa {{ p.fatPerKg }} g/kg
-      </p>
-    </section>
-
-    <section class="card">
-      <div class="card__head">
         <h2 class="card__title">Metas de hoy</h2>
-        <span class="card__hint">calculadas</span>
+        <span class="card__hint">calculadas por el servidor</span>
       </div>
 
       <div class="targets">
@@ -116,6 +131,241 @@
       </p>
     </section>
   }
+
+  <section class="card">
+    <div class="card__head">
+      <h2 class="card__title">Perfil físico y actividad</h2>
+      <span class="card__hint">se guarda por separado</span>
+    </div>
+
+    <form [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+      <h3 class="subtitle">Datos físicos</h3>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Estatura (cm)</span>
+          <input
+            class="input"
+            type="number"
+            formControlName="heightCm"
+            min="120"
+            max="250"
+            [attr.aria-invalid]="profileForm.controls.heightCm.touched && profileForm.controls.heightCm.invalid"
+          />
+          @if (profileForm.controls.heightCm.touched && profileForm.controls.heightCm.invalid) {
+            <span class="field__error">La estatura va de 120 a 250 cm.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="field__label">Fecha de nacimiento</span>
+          <input
+            class="input"
+            type="date"
+            formControlName="birthDate"
+            [attr.aria-invalid]="profileForm.controls.birthDate.touched && profileForm.controls.birthDate.invalid"
+          />
+          @if (profileForm.controls.birthDate.touched && profileForm.controls.birthDate.invalid) {
+            <span class="field__error">
+              @if (profileForm.controls.birthDate.hasError('required')) {
+                Escribe tu fecha de nacimiento.
+              } @else {
+                Debes tener al menos 18 años y una fecha válida.
+              }
+            </span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="field__label">Peso actual (kg)</span>
+          <input
+            class="input"
+            type="number"
+            step="0.1"
+            formControlName="currentWeightKg"
+            min="35"
+            max="300"
+            [attr.aria-invalid]="profileForm.controls.currentWeightKg.touched && profileForm.controls.currentWeightKg.invalid"
+          />
+          @if (profileForm.controls.currentWeightKg.touched && profileForm.controls.currentWeightKg.invalid) {
+            <span class="field__error">El peso va de 35 a 300 kg.</span>
+          }
+        </label>
+      </div>
+      <button class="btn btn--primary" type="submit" [disabled]="busy()">
+        Guardar datos físicos
+      </button>
+    </form>
+
+    <form [formGroup]="activityForm" (ngSubmit)="saveActivity()" novalidate>
+      <h3 class="subtitle">Actividad</h3>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Actividad diaria</span>
+          <select class="input" formControlName="dailyActivityLevel">
+            @for (option of activityLevels; track option) {
+              <option [value]="option">{{ label(option) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Días de entrenamiento</span>
+          <input
+            class="input"
+            type="number"
+            formControlName="trainingDaysPerWeek"
+            min="0"
+            max="7"
+          />
+          @if (activityForm.controls.trainingDaysPerWeek.invalid) {
+            <span class="field__error">Los días van de 0 a 7.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="field__label">Minutos por sesión</span>
+          <input class="input" type="number" formControlName="trainingMinutes" min="0" max="600" />
+          @if (activityForm.controls.trainingMinutes.invalid) {
+            <span class="field__error">Los minutos van de 0 a 600.</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="field__label">Intensidad</span>
+          <select class="input" formControlName="trainingIntensity">
+            @for (option of intensities; track option) {
+              <option [value]="option">{{ label(option) }}</option>
+            }
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="field__label">Tipo de entrenamiento</span>
+          <select class="input" formControlName="trainingType">
+            @for (option of trainingTypes; track option) {
+              <option [value]="option">{{ label(option) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <button class="btn btn--primary" type="submit" [disabled]="busy()">Guardar actividad</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <h2 class="card__title">Recalcular / Nuevo plan</h2>
+      <span class="card__hint">el servidor hace el cálculo</span>
+    </div>
+
+    <form [formGroup]="planForm" (ngSubmit)="createProposal()" novalidate>
+      <div class="grid-2">
+        <label class="field">
+          <span class="field__label">Modalidad</span>
+          <select class="input" formControlName="modality">
+            @for (option of modalities; track option) {
+              <option [value]="option">{{ label(option) }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span class="field__label">Ecuación</span>
+          <select class="input" formControlName="equation">
+            @for (option of equations; track option) {
+              <option [value]="option">{{ label(option) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span class="field__label">Motivo del cambio</span>
+        <input
+          class="input"
+          type="text"
+          formControlName="changeReason"
+          placeholder="Ej. cambio de peso, nueva modalidad"
+        />
+      </label>
+      <button class="btn btn--primary btn--block" type="submit" [disabled]="busy()">
+        {{ proposing() ? 'Calculando…' : 'Generar propuesta' }}
+      </button>
+    </form>
+
+    @if (proposal(); as next) {
+      <div class="preview">
+        <h3 class="subtitle">Vista previa de la propuesta · v{{ next.version ?? '—' }}</h3>
+        <p class="tiny muted num">
+          {{ label(next.modality) }} · {{ label(next.equation) }} ·
+          {{ formatDateLabel(next.validFrom) }}
+        </p>
+
+        <div class="diff" role="table" aria-label="Comparación entre el plan actual y la propuesta">
+          <div class="diff__row diff__row--head" role="row">
+            <span role="columnheader">Concepto</span>
+            <span role="columnheader">Antes</span>
+            <span role="columnheader">Después</span>
+          </div>
+          @for (row of diff(); track row.label) {
+            <div class="diff__row" role="row">
+              <span role="cell">{{ row.label }}</span>
+              <span role="cell" class="num">{{ row.before }}</span>
+              <span role="cell" class="num strong">{{ row.after }}</span>
+            </div>
+          }
+        </div>
+
+        @if (next.warnings.length > 0) {
+          <div class="stack-2">
+            @for (warning of next.warnings; track $index) {
+              <p class="alert">{{ warning }}</p>
+            }
+          </div>
+        }
+
+        <div class="row row--between">
+          <button class="btn btn--ghost" type="button" (click)="correct()" [disabled]="busy()">
+            Corregir
+          </button>
+          <button class="btn btn--ghost" type="button" (click)="rejectProposal()" [disabled]="busy()">
+            Rechazar
+          </button>
+        </div>
+        <button class="btn btn--primary btn--block" type="button" (click)="confirmProposal()" [disabled]="busy()">
+          Confirmar propuesta
+        </button>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <h2 class="card__title">Historial de versiones</h2>
+      <button class="btn btn--ghost btn--small" type="button" (click)="toggleHistory()">
+        {{ historyOpen() ? 'Ocultar' : 'Mostrar' }}
+      </button>
+    </div>
+
+    @if (historyOpen()) {
+      @for (plan of supersededPlans(); track plan.id) {
+        <article class="history-item">
+          <div class="history-item__head">
+            <span class="version">v{{ plan.version ?? '—' }} · {{ label(plan.status) }}</span>
+            <span class="tiny muted num">{{ label(plan.modality) }}</span>
+          </div>
+          <p class="tiny muted num">
+            {{ formatDateLabel(plan.validFrom) }} → {{ formatDateLabel(plan.validTo) }} ·
+            {{ plan.targetKcal }} kcal
+          </p>
+          <p class="tiny muted num">
+            Proteína {{ plan.proteinG }} g · Grasas {{ plan.fatG }} g · Carbohidratos
+            {{ plan.carbsG }} g
+          </p>
+        </article>
+      } @empty {
+        <p class="empty">Todavía no hay versiones anteriores.</p>
+      }
+    }
+  </section>
 
   <section class="stack-2">
     <h2 class="card__title">Qué significa cada número</h2>

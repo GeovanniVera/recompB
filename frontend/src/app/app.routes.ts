@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth.guard';
+import { onboardingCompleteGuard, onboardingGuard } from './core/onboarding.guard';
 
 export const routes: Routes = [
   {
@@ -9,20 +10,26 @@ export const routes: Routes = [
     title: 'Entrar | Recomp3B',
   },
   {
+    path: 'onboarding',
+    canActivate: [authGuard, onboardingCompleteGuard],
+    loadComponent: () => import('./pages/onboarding/onboarding').then((m) => m.Onboarding),
+    title: 'Tu plan | Recomp3B',
+  },
+  {
     path: 'today',
-    canActivate: [authGuard],
+    canActivate: [authGuard, onboardingGuard],
     loadComponent: () => import('./pages/today/today').then((m) => m.TodayPage),
     title: 'Hoy | Recomp3B',
   },
   {
     path: 'analytics',
-    canActivate: [authGuard],
+    canActivate: [authGuard, onboardingGuard],
     loadComponent: () => import('./pages/analytics/analytics').then((m) => m.AnalyticsPage),
     title: '14 Días | Recomp3B',
   },
   {
     path: 'plan',
-    canActivate: [authGuard],
+    canActivate: [authGuard, onboardingGuard],
     loadComponent: () => import('./pages/plan/plan').then((m) => m.PlanPage),
     title: 'Mi Plan | Recomp3B',
   },
