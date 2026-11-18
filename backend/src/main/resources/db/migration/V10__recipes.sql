@@ -1,5 +1,6 @@
 -- V10: recipe domain. These are independent new tables; quick_plates is left
--- intentionally untouched for the legacy read-only flow until Phase 8 (V11).
+-- intentionally untouched for the legacy read-only flow. Phase 8 (V11) later
+-- enriched meal_entries while keeping quick_plates and logged_time unchanged.
 
 CREATE TABLE recipes (
     id BIGINT NOT NULL AUTO_INCREMENT,

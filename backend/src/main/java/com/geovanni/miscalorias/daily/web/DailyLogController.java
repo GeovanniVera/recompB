@@ -9,17 +9,20 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.geovanni.miscalorias.auth.security.JwtService.AuthenticatedUser;
 import com.geovanni.miscalorias.daily.service.DailyLogService;
+import com.geovanni.miscalorias.daily.web.dto.CreateMealEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.DailySummaryResponse;
 import com.geovanni.miscalorias.daily.web.dto.OffPlanEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.QuickPlateEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.ScaleEntryRequest;
 import com.geovanni.miscalorias.daily.web.dto.UpdateDailyLogRequest;
+import com.geovanni.miscalorias.daily.web.dto.UpdateMealEntryRequest;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,6 +44,14 @@ public class DailyLogController {
     public DailySummaryResponse getDay(@AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         return dailyLogService.getDay(principal.id(), date);
+    }
+
+    @PostMapping("/{date}/entries")
+    @Operation(summary = "Log a structured entry (food, recipe, quick plate or off plan)")
+    public DailySummaryResponse addEntry(@AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @Valid @RequestBody CreateMealEntryRequest request) {
+        return dailyLogService.addEntry(principal.id(), date, request);
     }
 
     @PostMapping("/{date}/entries/scale")
@@ -65,6 +76,15 @@ public class DailyLogController {
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Valid @RequestBody OffPlanEntryRequest request) {
         return dailyLogService.addOffPlanEntry(principal.id(), date, request);
+    }
+
+    @PutMapping("/{date}/entries/{entryId}")
+    @Operation(summary = "Edit the meal type, time and quantity of an entry")
+    public DailySummaryResponse updateEntry(@AuthenticationPrincipal AuthenticatedUser principal,
+            @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @PathVariable Long entryId,
+            @Valid @RequestBody UpdateMealEntryRequest request) {
+        return dailyLogService.updateEntry(principal.id(), date, entryId, request);
     }
 
     @DeleteMapping("/{date}/entries/{entryId}")

@@ -1,9 +1,13 @@
 package com.geovanni.miscalorias.daily.web.dto;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalTime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.geovanni.miscalorias.daily.domain.EntrySourceType;
 import com.geovanni.miscalorias.daily.domain.MealEntry;
+import com.geovanni.miscalorias.daily.domain.MealType;
 
 /**
  * Nulls are meaningful here (a quick-plate entry has no {@code grams} and no
@@ -21,7 +25,16 @@ public record MealEntryResponse(
         BigDecimal carbs,
         BigDecimal fat,
         boolean isOffPlan,
-        String loggedTime) {
+        String loggedTime,
+        MealType mealType,
+        EntrySourceType sourceType,
+        Long recipeId,
+        BigDecimal quantity,
+        String unitLabel,
+        BigDecimal gramsEquivalent,
+        LocalTime loggedAt,
+        Instant updatedAt,
+        Long unitId) {
 
     public static MealEntryResponse of(MealEntry entry) {
         return new MealEntryResponse(
@@ -34,6 +47,15 @@ public record MealEntryResponse(
                 entry.getCarbs(),
                 entry.getFat(),
                 entry.isOffPlan(),
-                entry.getLoggedTime());
+                entry.getLoggedTime(),
+                entry.getMealType(),
+                entry.getSourceType(),
+                entry.getRecipeId(),
+                entry.getQuantity(),
+                entry.getUnitLabel(),
+                entry.getGramsEquivalent(),
+                entry.getLoggedAt(),
+                entry.getUpdatedAt(),
+                entry.getUnitId());
     }
 }

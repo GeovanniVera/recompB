@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -28,8 +29,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.geovanni.miscalorias.catalog.domain.FoodItem;
+import com.geovanni.miscalorias.catalog.domain.FoodPortion;
+import com.geovanni.miscalorias.catalog.domain.FoodUnit;
 import com.geovanni.miscalorias.catalog.domain.QuickPlate;
+import com.geovanni.miscalorias.catalog.repository.FoodItemRepository;
+import com.geovanni.miscalorias.catalog.repository.RecipeRepository;
 import com.geovanni.miscalorias.catalog.service.CatalogService;
+import com.geovanni.miscalorias.catalog.service.FoodUnitService;
+import com.geovanni.miscalorias.catalog.service.RecipeService;
+import com.geovanni.miscalorias.catalog.web.dto.FoodUnitResponse;
 import com.geovanni.miscalorias.config.AppTimeProperties;
 import com.geovanni.miscalorias.daily.domain.DailyLog;
 import com.geovanni.miscalorias.daily.domain.MealEntry;
@@ -67,6 +75,14 @@ class DailyLogServiceTest {
     private CatalogService catalogService;
     @Mock
     private NutritionPlanRepository planRepository;
+    @Mock
+    private FoodUnitService foodUnitService;
+    @Mock
+    private RecipeService recipeService;
+    @Mock
+    private FoodItemRepository foodItemRepository;
+    @Mock
+    private RecipeRepository recipeRepository;
 
     private DailyLogService service;
     private NutritionPlan plan;
@@ -76,7 +92,8 @@ class DailyLogServiceTest {
     @BeforeEach
     void setUp() {
         service = new DailyLogService(logRepository, entryRepository, catalogService, planRepository,
-                new AppTimeProperties(null));
+                new AppTimeProperties(null), foodUnitService, recipeService,
+                foodItemRepository, recipeRepository);
 
         plan = planV1();
         log = new DailyLog(USER_ID, DATE);
@@ -112,12 +129,32 @@ class DailyLogServiceTest {
     }
 
     private void stubEntrySave() {
-        when(entryRepository.save(any(MealEntry.class))).thenAnswer(inv -> {
+        when(entryRepository.saveAndFlush(any(MealEntry.class))).thenAnswer(inv -> {
             MealEntry entry = inv.getArgument(0);
-            ReflectionTestUtils.setField(entry, "id", (long) store.size() + 1);
-            store.add(entry);
+            if (entry.getId() == null) {
+                ReflectionTestUtils.setField(entry, "id", (long) store.size() + 1);
+                store.add(entry);
+            }
             return entry;
         });
+    }
+
+    /** The legacy scale flow now delegates to addEntry and resolves the exact 'g' unit. */
+    private void stubGramUnitForChicken() {
+        when(foodUnitService.listUnits(1L)).thenReturn(List.of(
+                new FoodUnitResponse(7L, 1L, "g", BigDecimal.ONE, true)));
+        when(foodUnitService.requireUsableUnit(1L, 7L)).thenReturn(
+                new FoodUnit(chickenCooked(), "g", BigDecimal.ONE, true));
+        when(foodUnitService.calculatePortion(eq(1L), eq(7L), any(BigDecimal.class)))
+                .thenAnswer(inv -> {
+                    BigDecimal grams = inv.getArgument(2);
+                    BigDecimal factor = grams.divide(new BigDecimal("100"), 6, RoundingMode.HALF_UP);
+                    return new FoodPortion(grams,
+                            new BigDecimal("165.00").multiply(factor).setScale(0, RoundingMode.HALF_UP),
+                            new BigDecimal("31.00").multiply(factor).setScale(2, RoundingMode.HALF_UP),
+                            BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP),
+                            new BigDecimal("3.60").multiply(factor).setScale(2, RoundingMode.HALF_UP));
+                });
     }
 
     private void stubDeleteLookup() {
@@ -208,6 +245,7 @@ class DailyLogServiceTest {
     @Test
     void scaleEntryComputesProportionallyToGrams() {
         stubEntrySave();
+        stubGramUnitForChicken();
         when(catalogService.requireVisibleFood(1L, USER_ID)).thenReturn(chickenCooked());
 
         DailySummaryResponse summary = service.addScaleEntry(USER_ID, DATE,
@@ -266,6 +304,7 @@ class DailyLogServiceTest {
     @Test
     void offPlanEntryReducesCleanEatingPct() {
         stubEntrySave();
+        stubGramUnitForChicken();
         when(catalogService.requireVisibleFood(1L, USER_ID)).thenReturn(chickenCooked());
         service.addScaleEntry(USER_ID, DATE, new ScaleEntryRequest(1L, new BigDecimal("150"), "13:05"));
 
@@ -350,6 +389,7 @@ class DailyLogServiceTest {
     @Test
     void deletingAnEntryRecomputesTheDay() {
         stubEntrySave();
+        stubGramUnitForChicken();
         stubDeleteLookup();
         stubDelete();
         when(catalogService.requireVisibleFood(1L, USER_ID)).thenReturn(chickenCooked());
